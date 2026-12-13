@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>발로란트 라인업 오버레이 V2</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+    body {
+      background: #0f1923;
+      color: #ece8e1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    body.pip-body {
+      padding: 6px;
+      min-height: auto;
+      background: #0f1923;
+    }
+    .panel {
+      width: 100%;
+      max-width: 480px;
+      background: #1b2733;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #2d3e50;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel h1 { font-size: 16px; color: #ff4655; }
+    .panel h2 { font-size: 13px; color: #ff4655; border-bottom: 1px solid #2d3e50; padding-bottom: 6px; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      color: #fff;
+      background: #2c4054;
+    }
+    .btn:hover { background: #39536d; }
+    .btn.primary { background: #ff4655; }
+    .btn.primary:hover { background: #e03a48; }
+    .btn.accent { background: #1e7e68; }
+    .btn.accent:hover { background: #186855; }
+    .btn.small { padding: 7px 10px; font-size: 12px; }
+    .status { font-size: 12px; color: #a7bacb; line-height: 1.45; }
+    .status.warn { color: #ffb347; }
+    .status.ok { color: #7ef2d4; }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 8px;
+      background: #0f1923;
+      border: 1px dashed #3e556c;
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: #8fa6bc;
+    }
+    canvas {
+      width: 100%;
+      background: #05090d;
+      border-radius: 4px;
+      border: 1px solid #263646;
+      display: block;
+    }
+    #full-canvas { aspect-ratio: 16 / 9; }
+    #crop-canvas { aspect-ratio: 4 / 1; margin-top: auto; margin-bottom: auto; }
+
+    .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; color: #b9cad9; }
+    .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    .slider-item input { width: 100%; accent-color: #ff4655; }
+    .learn-row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; }
+    .chip {
+      background: #243445;
+      border: 1px solid #384c61;
+      padding: 3px 8px;
+      border-radius: 12px;
+      color: #d6e4f0;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      background: #131e28;
+      padding: 8px 10px;
+      border-radius: 6px;
+      gap: 8px;
+    }
+
+    #overlay-root {
+      width: 100%;
+      max-width: 340px;
+      background: #16212c;
+      border: 1px solid #ff4655;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2a3b4c;
+      padding-bottom: 6px;
+      gap: 6px;
+    }
+    .header-left { display: flex; align-items: center; gap: 6px; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #5c7084;
+      display: inline-block;
+    }
+    .dot.live { background: #38e5b4; }
+    .dot.pulse { opacity: 0.35; }
+    .header-title { font-size: 13px; font-weight: bold; color: #ff4655; }
+    .auto-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: #243445;
+      color: #9fb1c1;
+    }
+    .auto-badge.active { background: #1c443c; color: #7ef2d4; }
+    .counter { font-size: 12px; color: #9fb1c1; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    select {
+      background: #0f1923;
+      color: #ece8e1;
+      border: 1px solid #384c61;
+      border-radius: 6px;
+      padding: 6px;
+      font-size: 12px;
+    }
+    .card {
+      background: #0f1923;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
