@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>발로란트 라인업 오버레이</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+    body {
+      background: #0f1923;
+      color: #ece8e1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 14px;
+    }
+    body.pip-body {
+      padding: 8px;
+      min-height: auto;
+      background: #0f1923;
+    }
+    .launcher {
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      background: #1b2733;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #2d3e50;
+    }
+    .launcher h1 { font-size: 16px; margin-bottom: 8px; color: #ff4655; }
+    .pip-btn {
+      width: 100%;
+      padding: 11px;
+      background: #ff4655;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .pip-btn:hover { background: #e03a48; }
+    .status { font-size: 12px; color: #9fb1c1; margin-top: 8px; line-height: 1.4; }
+    #overlay-root {
+      width: 100%;
+      max-width: 340px;
+      background: #16212c;
+      border: 1px solid #ff4655;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2a3b4c;
+      padding-bottom: 6px;
+    }
+    .header-title { font-size: 13px; font-weight: bold; color: #ff4655; }
+    .counter { font-size: 12px; color: #9fb1c1; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    select {
+      background: #0f1923;
+      color: #ece8e1;
+      border: 1px solid #384c61;
+      border-radius: 6px;
+      padding: 6px;
+      font-size: 12px;
+    }
+    .card {
+      background: #0f1923;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #243445;
+      color: #cfe0f0;
+    }
+    .badge.attack { background: #5a1f28; color: #ff9aa3; }
+    .badge.defense { background: #1c443c; color: #8af0d8; }
+    .lineup-title { font-size: 15px; font-weight: bold; color: #fff; }
+    .img-box {
+      width: 100%;
+      height: 140px;
+      background: #1b2733;
+      border: 1px dashed #384c61;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #8297aa;
+      overflow: hidden;
+      text-align: center;
+      padding: 8px;
+    }
+    .img-box img { width: 100%; height: 100%; object-fit: cover; }
+    .info-list { font-size: 12px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+    .info-label { color: #ff4655; font-weight: bold; }
+    .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .nav button {
+      padding: 8px;
+      background: #243445;
+      color: #ece8e1;
+      border: 1px solid #384c61;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .nav button:hover { background: #31465c; }
+    .disclaimer {
+      font-size: 10px;
+      color: #6b7f92;
+      text-align: center;
+      line-height: 1.3;
+    }
+  </style>
+</head>
+<body>
+  <div class="launcher">
+    <h1>발로란트 라인업 오버레이</h1>
+    <button id="open-pip-btn" class="pip-btn">인게임 오버레이 띄우기 (항상 위)</button>
+    <div id="status" class="status">버튼을 누르면 발로란트 화면 위에 고정되는 작은 창이 열립니다.</div>
+  </div>
+
+  <div id="mount-point" style="width: 100%; display: flex; justify-content: center;">
+    <div id="overlay-root">
+      <div class="header">
+        <span class="header-title">구매 단계 라인업</span>
+        <span id="counter" class="counter">1 / 1</span>
+      </div>
+
+      <div class="filters">
+        <select id="map-select"></select>
+        <select id="agent-select"></select>
+      </div>
+
+      <div id="card" class="card"></div>
+
+      <div class="nav">
+        <button id="prev-btn">◀ 이전</button>
+        <button id="next-btn">다음 ▶</button>
+      </div>
+
+      <div class="disclaimer">
+        Riot Games 공식 앱이 아니며 게임 파일을 수정하지 않습니다.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 패치로 맵·요원이 바뀌면 아래 목록만 수정하면 바로 반영됩니다.
+    const LINEUPS = [
+      {
+        map: "어센트",
+        agent: "소바",
+        side: "공격",
+        skill: "정찰용 화살 (E)",
+        title: "A 메인 → A 사이트 정찰",
+        stand: "A 로비 와인 입구 왼쪽 벽 모서리",
+        aim: "A 사이트 앞 높은 지붕 끝 모서리 바로 위",
+        power: "2칸 차지 / 1바운스",
+        img: ""
+      },
+      {
+        map: "어센트",
+        agent: "소바",
+        side: "수비",
+        skill: "정찰용 화살 (E)",
+        title: "A 사이트 → A 메인 초반 정찰",
+        stand: "A 발전기 뒤 안전 구역",
+        aim: "A 메인 입구 위쪽 아치형 벽면 중앙",
+        power: "풀 차지 / 1바운스",
+        img: ""
+      },
+      {
+        map: "어센트",
+        agent: "킬조이",
+        side: "공격",
+        skill: "나노스웜 (C)",
+        title: "A 메인 → A 발전기 스파이크 견제",
+        stand: "A 메인 바이크 앞 모서리",
+        aim: "하늘 위 구름 틈새 기준점",
+        power: "서서 좌클릭 투척",
+        img: ""
+      },
+      {
+        map: "바인드",
+        agent: "바이퍼",
+        side: "공격",
+        skill: "뱀 이빨 (C)",
+        title: "A 숏 → A 기본 설치 위치 견제",
+        stand: "A 숏 상자 뒤 구석",
+        aim: "A 램프 위쪽 기둥 모서리에 독 연료 HUD 끝 맞춤",
+        power: "서서 좌클릭 투척",
+        img: ""
+      },
+      {
+        map: "헤이븐",
+        agent: "소바",
+        side: "공격",
+        skill: "정찰용 화살 (E)",
+        title: "C 롱 → C 사이트 전체 정찰",
+        stand: "C 롱 입구 왼쪽 상자 뒤",
+        aim: "C 사이트 뒤편 탑 지붕 모서리",
+        power: "2칸 차지 / 0바운스",
+        img: ""
+      }
+    ];
+
+    const mapSelect = document.getElementById("map-select");
+    const agentSelect = document.getElementById("agent-select");
+    const cardEl = document.getElementById("card");
+    const counterEl = document.getElementById("counter");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const openPipBtn = document.getElementById("open-pip-btn");
+    const statusEl = document.getElementById("status");
+    const overlayRoot = document.getElementById("overlay-root");
+    const mountPoint = document.getElementById("mount-point");
+
+    let filtered = [];
+    let currentIndex = 0;
+
+    function initFilters() {
+      const maps = ["전체 맵", ...new Set(LINEUPS.map(item => item.map))];
+      const agents = ["전체 요원", ...new Set(LINEUPS.map(item => item.agent))];
+
+      mapSelect.innerHTML = maps.map(m => `<option value="${m}">${m}</option>`).join("");
+      agentSelect.innerHTML = agents.map(a => `<option value="${a}">${a}</option>`).join("");
+    }
+
+    function updateFiltered() {
+      const selectedMap = mapSelect.value;
+      const selectedAgent = agentSelect.value;
+
+      filtered = LINEUPS.filter(item => {
+        const matchMap = selectedMap === "전체 맵" || item.map === selectedMap;
+        const matchAgent = selectedAgent === "전체 요원" || item.agent === selectedAgent;
+        return matchMap && matchAgent;
+      });
+      currentIndex = 0;
+      renderCard();
+    }
+
+    function renderCard() {
+      if (filtered.length === 0) {
+        counterEl.textContent = "0 / 0";
+        cardEl.innerHTML = `<div class="lineup-title">해당 조건의 라인업이 없습니다.</div>`;
+        return;
+      }
+
+      const item = filtered[currentIndex];
+      const sideClass = item.side === "공격" ? "attack" : "defense";
+      counterEl.textContent = `${currentIndex + 1} / ${filtered.length}`;
+
+      const imageHtml = item.img
+        ? `<img src="${item.img}" alt="${item.title}" />`
+        : `스크린샷 추가 예정<br>(다음 단계에서 실제 이미지를 연결합니다)`;
+
+      cardEl.innerHTML = `
+        <div class="badge-row">
+          <span class="badge ${sideClass}">${item.side}</span>
+          <span class="badge">${item.map}</span>
+          <span class="badge">${item.agent}</span>
+          <span class="badge">${item.skill}</span>
+        </div>
+        <div class="lineup-title">${item.title}</div>
+        <div class="img-box">${imageHtml}</div>
+        <div class="info-list">
+          <div><span class="info-label">위치:</span> ${item.stand}</div>
+          <div><span class="info-label">조준:</span> ${item.aim}</div>
+          <div><span class="info-label">투척:</span> ${item.power}</div>
+        </div>
+      `;
+    }
+
+    mapSelect.addEventListener("change", updateFiltered);
+    agentSelect.addEventListener("change", updateFiltered);
+
+    prevBtn.addEventListener("click", () => {
+      if (filtered.length === 0) return;
+      currentIndex = (currentIndex - 1 + filtered.length) % filtered.length;
+      renderCard();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (filtered.length === 0) return;
+      currentIndex = (currentIndex + 1) % filtered.length;
+      renderCard();
+    });
+
+    openPipBtn.addEventListener("click", async () => {
+      if (!("documentPictureInPicture" in window)) {
+        statusEl.textContent = "이 브라우저는 '항상 위(문서 PIP)'를 지원하지 않습니다. 크롬 또는 엣지 브라우저로 열어 주세요.";
+        return;
+      }
+
+      try {
+        const pipWindow = await window.documentPictureInPicture.requestWindow({
+          width: 350,
+          height: 480
+        });
+
+        const style = document.querySelector("style").cloneNode(true);
+        pipWindow.document.head.appendChild(style);
+        pipWindow.document.body.className = "pip-body";
+        pipWindow.document.body.append(overlayRoot);
+        statusEl.textContent = "오버레이가 열렸습니다! 발로란트 화면으로 돌아가도 위에 고정됩니다.";
+
+        pipWindow.addEventListener("pagehide", () => {
+          mountPoint.append(overlayRoot);
+          statusEl.textContent = "오버레이가 닫혔습니다. 버튼을 눌러 언제든 다시 열 수 있습니다.";
+        });
+      } catch (err) {
+        statusEl.textContent = "오버레이를 열지 못했습니다: " + err.message;
+      }
+    });
+
+    initFilters();
+    updateFiltered();
+  </script>
+</body>
+</html>
