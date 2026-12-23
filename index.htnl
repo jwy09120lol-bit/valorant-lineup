@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<title>발로란트 평면도 · 쇼츠 · 스파이크 타이머 V9</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+body{background:#0f1923;color:#ece8e1;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px;gap:10px}
+body.proxy-mode{padding:0;min-height:100vh;height:100vh;background:#05090e;overflow:hidden;display:block}
+body.overlay-only,body.child-body{padding:5px;min-height:auto;background:#0f1923;overflow-x:hidden}
+body.overlay-only .main-only{display:none!important}
+body.overlay-only #overlay-root,body.child-body #overlay-root{max-width:100%}
+.panel{width:100%;max-width:580px;background:#1b2733;border:1px solid #2d3e50;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.panel-title{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2a3b4c;padding-bottom:6px;gap:8px}
+.panel-title h1{font-size:15px;color:#ff4655}
+.ver-badge{font-size:11px;background:#203747;color:#7ef2d4;padding:2px 8px;border-radius:10px;font-weight:bold;white-space:nowrap}
+.diag-bar{display:flex;flex-wrap:wrap;gap:5px;font-size:11px}
+.diag-pill{padding:3px 7px;border-radius:6px;background:#121c26;border:1px solid #2f4356;color:#a9bccd}
+.diag-pill.ok{border-color:#216e5c;color:#7ef2d4}.diag-pill.warn{border-color:#8c6222;color:#ffd080}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.btn-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.btn{padding:9px;border:none;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;color:#fff;background:#2b3f54}
+.btn:hover{background:#38526d}
+.btn.primary{background:#ff4655}.btn.primary:hover{background:#e03a48}
+.btn.accent{background:#1c7c66}.btn.accent:hover{background:#166553}
+.btn.amber{background:#8f631b}.btn.amber:hover{background:#a87522}
+.btn.small{padding:7px 8px;font-size:11px}
+.status{font-size:12px;color:#a7bacb;line-height:1.45}
+.status.ok{color:#7ef2d4}.status.warn{color:#ffcc70}
+
+/* ===== 오버레이 본체 (준비 대형 / 전투 축소 + 스파이크 타이머 상시 표시) ===== */
+#overlay-root{width:100%;max-width:480px;background:#16212c;border:1px solid #ff4655;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+#overlay-root.collapsed{padding:6px 8px;max-width:315px;border-color:#38e5b4}
+#overlay-root.collapsed .ov-body,#overlay-root.collapsed .timer-grp{display:none}
+.ov-header{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:nowrap}
+.ov-left{display:flex;align-items:center;gap:5px;min-width:0;flex:1}
+.dot{width:8px;height:8px;border-radius:50%;background:#5c7084;flex-shrink:0}
+.dot.live{background:#38e5b4}.dot.pulse{opacity:.3}
+.ov-title{font-size:12px;font-weight:bold;color:#ff4655;white-space:nowrap}
+.auto-badge{font-size:10px;padding:2px 6px;border-radius:10px;background:#243445;color:#cfe0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auto-badge.active{background:#1c443c;color:#7ef2d4}.auto-badge.paused{background:#5a4119;color:#ffd180}
+.spike-badge{font-family:'Consolas','Courier New',monospace;font-size:12px;font-weight:bold;padding:2px 7px;border-radius:6px;border:1px solid #354b60;background:#111b24;color:#93a8bc;cursor:pointer;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.spike-badge.safe{background:#133d33;border-color:#38e5b4;color:#7ef2d4}
+.spike-badge.half{background:#5c4212;border-color:#ffd166;color:#ffe299}
+.spike-badge.crit{background:#7a1620;border-color:#ff4655;color:#fff;animation:bl .4s infinite alternate}
+.hdr-right{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.timer-grp{display:flex;align-items:center;gap:3px}
+.tm-btn{padding:3px 6px;border-radius:5px;border:1px solid #355068;background:#13212e;color:#cfe0f0;font-size:10px;font-weight:bold;cursor:pointer;white-space:nowrap}
+.tm-btn.run{background:#8f631b;border-color:#ffd166;color:#fff}
+.tm-btn.warn{background:#b8303c;border-color:#ff8f98;color:#fff;animation:bl .7s infinite alternate}
+@keyframes bl{from{opacity:1}to{opacity:.45}}
+.fold-btn{padding:3px 8px;border-radius:5px;border:1px solid #ff4655;background:#ff4655;color:#fff;font-size:10px;font-weight:bold;cursor:pointer;white-space:nowrap}
+#overlay-root.collapsed .fold-btn{background:#1c7c66;border-color:#38e5b4}
+
+.spike-bar-wrap{display:none;flex-direction:column;gap:3px;background:#0d161f;border:1px solid #2b3f54;border-radius:6px;padding:5px 7px}
+.spike-bar-wrap.show{display:flex}
+.spike-bar-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:bold}
+.spike-num{font-family:'Consolas','Courier New',monospace;font-size:15px;font-variant-numeric:tabular-nums}
+.spike-track{width:100%;height:6px;background:#1e2e3d;border-radius:4px;overflow:hidden;position:relative}
+.spike-fill{height:100%;width:100%;background:#38e5b4;transition:width .05s linear}
+.spike-mark-7,.spike-mark-35{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.75)}
+.spike-mark-7{left:15.55%}.spike-mark-35{left:7.77%;background:#ff4655}
+
+.ov-body{display:flex;flex-direction:column;gap:6px}
+.ov-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+.ov-tab{padding:6px 4px;border-radius:6px;border:1px solid #2f4356;background:#101923;color:#9fb1c1;font-size:11px;font-weight:bold;cursor:pointer}
+.ov-tab.active{background:#ff4655;border-color:#ff4655;color:#fff}
+.tab-pane{display:none;flex-direction:column;gap:6px}
+.tab-pane.active{display:flex}
+.filters-2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.filters-3{display:grid;grid-template-columns:1.15fr 1fr .7fr;gap:5px}
+select,input{background:#0f1923;color:#ece8e1;border:1px solid #384c61;border-radius:6px;padding:5px 6px;font-size:11px}
+.filter-pills{display:flex;gap:3px;flex-wrap:wrap;align-items:center}
+.pill-btn{padding:2px 7px;border-radius:12px;border:1px solid #30455a;background:#101923;color:#9bb0c4;font-size:10px;font-weight:bold;cursor:pointer}
+.pill-btn.active{background:#1e7c67;border-color:#2eb598;color:#fff}
+.pill-btn.fav-on{background:#7a5c14;border-color:#d9a734;color:#ffe59e}
+
+/* ===== 평면도 & 요원 툴 ===== */
+.blueprint-box{background:#091119;border:1px solid #2b3f54;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:5px}
+.bp-toolbar{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+.bp-tools{display:flex;gap:3px;flex-wrap:wrap}
+.tool-btn{padding:4px 6px;border-radius:4px;border:1px solid #32475c;background:#141f2a;color:#bfd0e0;font-size:10px;font-weight:bold;cursor:pointer}
+.tool-btn.active{background:#ff4655;border-color:#ff4655;color:#fff}
+.tool-btn.sub{background:#193446;border-color:#3a6a8a;color:#8ed4ff}
+.theme-sel{padding:2px 4px;font-size:10px;border-radius:4px}
+.agent-tray{display:none;flex-direction:column;gap:4px;background:#101b26;border:1px solid #2a3e52;border-radius:6px;padding:5px}
+.agent-tray.show{display:flex}
+.tray-top{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+.team-btn{padding:2px 8px;border-radius:4px;border:1px solid #364d63;background:#172533;color:#9fb1c1;font-size:10px;font-weight:bold;cursor:pointer}
+.team-btn.ally.active{background:#146e5a;border-color:#38e5b4;color:#fff}
+.team-btn.enemy.active{background:#8f242f;border-color:#ff6b77;color:#fff}
+.slot-btn{padding:2px 7px;border-radius:4px;border:1px solid #364d63;background:#172533;color:#b8cbdd;font-size:10px;font-weight:bold;cursor:pointer}
+.slot-btn.active{background:#2d5e8a;border-color:#74c0fc;color:#fff}
+.agent-strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.ag-chip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 4px;border-radius:6px;border:1px solid #2c4154;background:#152230;color:#cfe0f0;font-size:9px;cursor:pointer;flex-shrink:0;min-width:42px}
+.ag-chip.active{border-color:#ff4655;background:#3a1d24;color:#fff}
+.ag-dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+.ag-dot img{width:100%;height:100%;object-fit:cover;display:block}
+canvas{width:100%;border-radius:6px;display:block;background:#070d14}
+#blueprint-canvas{aspect-ratio:1/1;cursor:crosshair;touch-action:none}
+.bp-legend{display:flex;justify-content:space-between;font-size:10px;color:#8ea6bc;gap:4px}
+
+/* ===== 쇼츠 플레이어 ===== */
+.card{background:#0f1923;border:1px solid #243546;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.badge-row{display:flex;gap:4px;flex-wrap:wrap}
+.badge{font-size:10px;padding:2px 6px;border-radius:4px;background:#243445;color:#cfe0f0}
+.badge.attack{background:#5a1f28;color:#ff9aa3}.badge.defense{background:#1c443c;color:#8af0d8}.badge.tag{background:#2d3452;color:#bfcaff}
+.star-btn{background:transparent;border:1px solid #3a4f63;color:#9fb1c1;border-radius:5px;padding:1px 6px;font-size:12px;cursor:pointer}
+.star-btn.on{color:#ffd166;border-color:#ffd166;background:#3b2f12}
+.lineup-title{font-size:13px;font-weight:bold;color:#fff;line-height:1.3}
+.shorts-wrap{width:100%;height:310px;background:#05090e;border:1px solid #2c4054;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+.shorts-wrap.tall{height:430px}
+.shorts-wrap iframe,.shorts-wrap video{width:100%;height:100%;border:0;display:block}
+.shorts-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:14px;text-align:center;background:#0a1118;background-size:cover;background-position:center}
+.shorts-fallback::before{content:"";position:absolute;inset:0;background:rgba(7,12,18,.8)}
+.shorts-fallback>*{position:relative;z-index:1}
+.err-code{font-size:11px;font-weight:bold;color:#ff8f98;background:#401a20;border:1px solid #ff4655;padding:2px 8px;border-radius:10px}
+.err-txt{font-size:11px;color:#ece8e1;line-height:1.45}
+.err-btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.err-btn{padding:5px 8px;border-radius:5px;border:1px solid #44607a;background:#1c2d3d;color:#fff;font-size:10px;font-weight:bold;cursor:pointer;text-decoration:none}
+.err-btn.red{background:#ff4655;border-color:#ff4655}
+.shorts-empty{padding:14px;text-align:center;font-size:11px;color:#8ea5ba;line-height:1.5}
+.player-bar{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:4px}
+.p-btn{padding:5px 4px;border-radius:5px;border:1px solid #30455a;background:#182532;color:#cfe0f0;font-size:10px;font-weight:bold;cursor:pointer}
+.p-btn.active{background:#1e7c67;border-color:#2eb598;color:#fff}
+.info-mini{font-size:11px;color:#b7c8d8;line-height:1.4}
+.info-label{color:#ff4655;font-weight:bold}
+.nav{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.nav button{padding:6px;background:#243445;color:#ece8e1;border:1px solid #384c61;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer}
+.counter{font-size:11px;color:#9fb1c1;text-align:center;min-width:44px}
+.ov-learn-row{display:grid;grid-template-columns:1fr 1.25fr;gap:6px;border-top:1px solid #2a3b4c;padding-top:5px}
+.ov-btn-sm{padding:5px;background:#243445;color:#ece8e1;border:1px solid #384c61;border-radius:6px;font-size:10px;font-weight:bold;cursor:pointer}
+.ov-btn-sm.mode-on{background:#6b4e1e;border-color:#b58932;color:#ffe09e}
+.ov-btn-sm.learn-go{background:#1c574b;border-color:#2b7d6c;color:#a4f5df}
+.ch-list{display:flex;flex-direction:column;gap:5px;max-height:350px;overflow-y:auto}
+.ch-item{background:#0f1923;border:1px solid #26384a;border-radius:7px;padding:7px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ch-left{display:flex;align-items:center;gap:8px;min-width:0}
+.ch-preview{width:30px;height:30px;border-radius:6px;background:#1b2836;border:1px solid #30455a;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:bold;flex-shrink:0}
+.ch-name{font-size:12px;font-weight:bold;color:#fff}.ch-sub{font-size:10px;color:#9fb1c1}
+.ch-copy-btn{padding:5px 9px;border-radius:5px;border:none;background:#ff4655;color:#fff;font-size:11px;font-weight:bold;cursor:pointer;flex-shrink:0}
+.ov-msg{font-size:10px;color:#9fb1c1;text-align:center;min-height:13px}
+.disclaimer{font-size:9px;color:#6b7f92;text-align:center}
+
+/* 메인 미리보기 & 슬라이더 */
+.preview-grid-3{display:grid;grid-template-columns:1.35fr 1fr .65fr;gap:8px;background:#0f1923;border:1px dashed #3b5167;border-radius:8px;padding:8px}
+.preview-col{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#8fa6bc;text-align:center}
+#full-canvas{aspect-ratio:16/9}#crop-canvas{aspect-ratio:4/1;margin:auto 0}#spike-canvas{aspect-ratio:1/1;max-width:76px;margin:auto 0}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:11px;color:#b9cad9}
+.slider-item{display:flex;flex-direction:column;gap:2px}
+.slider-item input{width:100%;accent-color:#ff4655}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;background:#131e28;padding:7px 9px;border-radius:6px;gap:6px;flex-wrap:wrap}
+.chip-list{display:flex;flex-wrap:wrap;gap:4px;font-size:11px}
+.chip{background:#243445;border:1px solid #384c61;padding:2px 7px;border-radius:12px;color:#d6e4f0}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.full-input{width:100%}
+details summary{cursor:pointer;font-size:12px;font-weight:bold;color:#cfe0f0;user-select:none}
+.details-inner{margin-top:8px;display:flex;flex-direction:column;gap:7px}
+</style>
+</head>
+<body>
+<div id="app-ui" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;">
+<div class="panel main-only">
+  <div class="panel-title">
+    <h1>발로란트 평면도 · 쇼츠 · 스파이크 타이머</h1>
+    <span class="ver-badge">V9 · 스파이크 0.01초 자동감지</span>
+  </div>
+  <div id="diag-bar" class="diag-bar"></div>
+  <div class="btn-row">
+    <button id="open-popup-btn" class="btn primary">① 안전 팝업 열기 (Alt+Tab)</button>
+    <button id="open-pip-btn" class="btn amber">② 항상 위 오버레이 (전투 축소)</button>
+  </div>
+  <button id="start-capture-btn" class="btn accent">③ 화면 연결 (스파이크 자동감지 + 요원 인식)</button>
+  <div id="status" class="status"><b>③ 화면 연결(전체 화면)</b>을 켜면 상단 중앙의 붉은 스파이크 아이콘을 자동 감지해 <b>45.00초 → 0.00초</b>까지 표시합니다. 헤더의 <b>💣 타이머</b>를 눌러 수동 시작·초기화도 가능합니다.</div>
+</div>
+
+<div id="mount-point" style="width:100%;display:flex;justify-content:center;">
+  <div id="overlay-root">
+    <div class="ov-header">
+      <div class="ov-left">
+        <span id="live-dot" class="dot"></span>
+        <span class="ov-title">VAL V9</span>
+        <span id="auto-badge" class="auto-badge">수동</span>
+        <button type="button" id="spike-badge" class="spike-badge" title="클릭 시 45.00초 수동 시작/초기화">💣 --.--</button>
+      </div>
+      <div class="hdr-right">
+        <div class="timer-grp">
+          <button type="button" id="tm-30" class="tm-btn" title="30초 준비 후 자동 축소">30s</button>
+          <button type="button" id="tm-45" class="tm-btn" title="45초 준비 후 자동 축소">45s</button>
+        </div>
+        <button type="button" id="fold-btn" class="fold-btn" title="단축키 M">축소</button>
+      </div>
+    </div>
+
+    <div id="spike-bar-wrap" class="spike-bar-wrap">
+      <div class="spike-bar-top">
+        <span id="spike-state-lbl" style="color:#7ef2d4;">스파이크 설치됨 · 해체 가능</span>
+        <span id="spike-big-num" class="spike-num">45.00s</span>
+      </div>
+      <div class="spike-track">
+        <div id="spike-fill" class="spike-fill"></div>
+        <div class="spike-mark-7" title="7.00초 (전체 해체 마지노선)"></div>
+        <div class="spike-mark-35" title="3.50초 (반해체 마지노선)"></div>
+      </div>
+    </div>
+
+    <div class="ov-body">
+      <div class="ov-tabs">
+        <button type="button" id="tab-map-btn" class="ov-tab active">1. 평면도·요원</button>
+        <button type="button" id="tab-shorts-btn" class="ov-tab">2. 쇼츠 재생</button>
+        <button type="button" id="tab-ch-btn" class="ov-tab">3. 조준점</button>
+      </div>
+
+      <div id="shared-filters" style="display:flex;flex-direction:column;gap:4px;">
+        <div class="filters-3">
+          <select id="map-select"></select>
+          <select id="agent-select"></select>
+          <select id="side-select"><option value="전체">공/수</option><option value="공격">공격</option><option value="수비">수비</option></select>
+        </div>
+        <div class="filter-pills">
+          <button type="button" class="pill-btn active" data-tag="전체">전체</button>
+          <button type="button" class="pill-btn" data-tag="필수">필수</button>
+          <button type="button" class="pill-btn" data-tag="프로">프로</button>
+          <button type="button" class="pill-btn" data-tag="즐겨찾기">★ 즐겨찾기</button>
+          <button type="button" class="pill-btn" data-align="조준선">조준선</button>
+          <button type="button" class="pill-btn" data-align="HUD">HUD</button>
+        </div>
+      </div>
+
+      <div id="pane-map" class="tab-pane active">
+        <div class="blueprint-box">
+          <div class="bp-toolbar">
+            <div class="bp-tools">
+              <button type="button" class="tool-btn active" data-tool="pin">핀→쇼츠</button>
+              <button type="button" class="tool-btn" data-tool="agent">요원</button>
+              <button type="button" class="tool-btn" data-tool="skill">스킬</button>
+              <button type="button" class="tool-btn" data-tool="smoke">연막</button>
+              <button type="button" class="tool-btn" data-tool="arrow">화살표</button>
+              <button type="button" class="tool-btn" data-tool="erase">지우개</button>
+              <button type="button" class="tool-btn sub" id="bp-undo-btn">취소</button>
+              <button type="button" class="tool-btn sub" id="bp-clear-btn">비움</button>
+            </div>
+            <div style="display:flex;gap:3px;align-items:center;">
+              <button type="button" class="tool-btn sub" id="bp-src-btn">실제맵</button>
+              <button type="button" class="tool-btn sub" id="bp-rot-btn" title="90도 회전">↻</button>
+              <select id="map-theme-select" class="theme-sel">
+                <option value="dark">다크</option><option value="blue">블루</option>
+                <option value="contrast">고대비</option><option value="classic">클래식</option>
+              </select>
+            </div>
+          </div>
+          <div id="agent-tray" class="agent-tray">
+            <div class="tray-top">
+              <div style="display:flex;gap:3px;">
+                <button type="button" class="team-btn ally active" data-team="ally">아군(초록)</button>
+                <button type="button" class="team-btn enemy" data-team="enemy">적군(빨강)</button>
+              </div>
+              <div id="slot-grp" style="display:flex;gap:3px;">
+                <button type="button" class="slot-btn active" data-slot="C">C</button>
+                <button type="button" class="slot-btn" data-slot="Q">Q</button>
+                <button type="button" class="slot-btn" data-slot="E">E</button>
+                <button type="button" class="slot-btn" data-slot="X">X</button>
+              </div>
+            </div>
+            <div id="agent-strip" class="agent-strip"></div>
+          </div>
+          <canvas id="blueprint-canvas" width="440" height="440"></canvas>
+          <div class="bp-legend"><span>배치된 요원·스킬은 드래그 이동 / 더블클릭 삭제</span><span id="bp-info">핀 클릭 → 쇼츠 재생</span></div>
+        </div>
+      </div>
+
+      <div id="pane-shorts" class="tab-pane">
+        <div id="card" class="card"></div>
+        <div class="nav">
+          <button type="button" id="prev-btn">◀ 이전 (←)</button>
+          <span id="counter" class="counter">0 / 0</span>
+          <button type="button" id="next-btn">다음 (→) ▶</button>
+        </div>
+      </div>
+
+      <div id="pane-ch" class="tab-pane">
+        <div class="filters-2">
+          <select id="ch-cat-select"><option value="전체">전체 카테고리</option><option value="프로">프로</option><option value="일반">일반</option><option value="예능">예능</option><option value="어려움">어려움</option></select>
+          <select id="ch-type-select"><option value="전체">전체 타입</option><option value="십자선">십자선</option><option value="원형">원형</option><option value="사각형">사각형</option><option value="기타">기타(점)</option></select>
+        </div>
+        <div id="ch-list" class="ch-list"></div>
+      </div>
+
+      <div class="ov-learn-row">
+        <button type="button" id="ov-mode-btn" class="ov-btn-sm">학습모드: OFF</button>
+        <button type="button" id="ov-learn-btn" class="ov-btn-sm learn-go">현재 요원 화면 학습</button>
+      </div>
+      <div id="ov-msg" class="ov-msg">단축키: ←/→ 이동 · 1/2/3 탭 · M 축소 · B 스파이크 수동시작</div>
+      <div class="disclaimer">Riot Games 비공식 도구 · 게임 파일·메모리에 접근하지 않습니다.</div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. 스파이크 자동 감지 & 요원 인식 설정 -->
+<div class="panel main-only">
+  <details open>
+    <summary>스파이크 자동감지 & 요원 자동인식 영역 설정 (화면 연결 시)</summary>
+    <div class="details-inner">
+      <div class="preview-grid-3">
+        <div class="preview-col"><span>전체 (노랑=스파이크 / 빨강=스킬)</span><canvas id="full-canvas" width="320" height="180"></canvas></div>
+        <div class="preview-col"><span>요원 스킬 (C·Q·E·X)</span><canvas id="crop-canvas" width="240" height="60"></canvas></div>
+        <div class="preview-col"><span>상단 스파이크</span><canvas id="spike-canvas" width="64" height="64"></canvas></div>
+      </div>
+      <div id="spike-log" class="status">스파이크 감지 대기 (화면 연결 후 상단 노란 박스가 타이머 자리에 맞는지 확인하세요)</div>
+      <div class="toggle-row">
+        <label><input id="spike-auto-toggle" type="checkbox" checked /> 스파이크 자동 감지</label>
+        <label><input id="auto-toggle" type="checkbox" checked /> 요원 자동 전환</label>
+        <label><input id="beep-toggle" type="checkbox" checked /> 알림음</label>
+      </div>
+      <div class="sliders">
+        <label class="slider-item">스파이크 X (<span id="val-sx">47.5</span>%)<input id="sp-x" type="range" min="40" max="55" step="0.5" value="47.5" /></label>
+        <label class="slider-item">스파이크 Y (<span id="val-sy">1.5</span>%)<input id="sp-y" type="range" min="0" max="10" step="0.5" value="1.5" /></label>
+        <label class="slider-item">스파이크 크기 (<span id="val-sw">5</span>%)<input id="sp-w" type="range" min="2" max="10" step="0.5" value="5" /></label>
+        <label class="slider-item">붉은색 민감도 (<span id="val-sth">7</span>%)<input id="sp-th" type="range" min="2" max="25" step="1" value="7" /></label>
+        <label class="slider-item">지연 보정 (<span id="val-soff">150</span>ms)<input id="sp-off" type="range" min="0" max="600" step="25" value="150" /></label>
+        <label class="slider-item">요원 기준 (<span id="val-th">48</span>%)<input id="threshold" type="range" min="25" max="80" value="48" /></label>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="spike-test-btn" class="btn primary small">💣 45.00초 테스트 / 초기화</button>
+        <button type="button" id="stop-capture-btn" class="btn small">화면 연결 끊기</button>
+      </div>
+      <details>
+        <summary>요원 스킬창 위치 미세 조정 & 학습 목록</summary>
+        <div class="details-inner">
+          <div id="detect-log" class="status">화면 미연결 상태입니다.</div>
+          <div class="sliders">
+            <label class="slider-item">스킬 X (<span id="val-x">37</span>%)<input id="crop-x" type="range" min="15" max="55" value="37" /></label>
+            <label class="slider-item">스킬 Y (<span id="val-y">88</span>%)<input id="crop-y" type="range" min="75" max="95" value="88" /></label>
+            <label class="slider-item">스킬 W (<span id="val-w">26</span>%)<input id="crop-w" type="range" min="12" max="45" value="26" /></label>
+            <label class="slider-item">스킬 H (<span id="val-h">9</span>%)<input id="crop-h" type="range" min="4" max="18" value="9" /></label>
+          </div>
+          <div id="learned-chips" class="chip-list"></div>
+          <div class="btn-row">
+            <select id="clear-agent-select"></select>
+            <button type="button" id="clear-agent-btn" class="btn small">선택 요원 학습 삭제</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </details>
+</div>
+
+<!-- 4. 내 쇼츠 / MP4 추가 -->
+<div class="panel main-only">
+  <details>
+    <summary>+ 내 쇼츠 / 직접 영상(MP4) 라인업 추가하기</summary>
+    <div class="details-inner">
+      <div class="form-grid">
+        <select id="add-map"></select><select id="add-agent"></select>
+        <select id="add-side"><option value="공격">공격</option><option value="수비">수비</option></select>
+        <select id="add-align"><option value="조준선">조준선 기준</option><option value="HUD">HUD 기준</option></select>
+      </div>
+      <div class="form-grid">
+        <input id="add-skill" placeholder="스킬 (예: 정찰용 화살 E)" />
+        <select id="add-tag"><option value="필수">필수</option><option value="프로">프로</option></select>
+      </div>
+      <input id="add-title" class="full-input" placeholder="제목 (예: A 사이트 각리콘)" />
+      <input id="add-shorts-url" class="full-input" placeholder="유튜브 쇼츠 URL 또는 MP4 주소" />
+      <label style="font-size:11px;color:#b9cad9;">또는 내 PC 영상(.mp4/.webm): <input id="add-mp4-file" type="file" accept="video/*" /></label>
+      <div class="form-grid"><input id="add-stand" placeholder="서는 위치" /><input id="add-aim" placeholder="조준 포인트" /></div>
+      <div class="form-grid">
+        <input id="add-sx" type="number" min="5" max="95" value="24" /><input id="add-sy" type="number" min="5" max="95" value="76" />
+        <input id="add-tx" type="number" min="5" max="95" value="26" /><input id="add-ty" type="number" min="5" max="95" value="32" />
+      </div>
+      <button type="button" id="add-lineup-btn" class="btn primary small">저장 & 평면도 핀 등록</button>
+    </div>
+  </details>
+</div>
+
+<!-- 5. 조준점 추가 & 백업 -->
+<div class="panel main-only">
+  <details>
+    <summary>조준점 추가 · PC방 전체 백업 / 복원</summary>
+    <div class="details-inner">
+      <div class="form-grid">
+        <input id="add-ch-name" placeholder="조준점 이름" />
+        <select id="add-ch-cat"><option value="일반">일반</option><option value="프로">프로</option><option value="예능">예능</option><option value="어려움">어려움</option></select>
+      </div>
+      <input id="add-ch-code" class="full-input" placeholder="조준점 프로필 코드 (0;P;...)" />
+      <button type="button" id="add-ch-btn" class="btn accent small">조준점 추가</button>
+      <div class="btn-row-3" style="margin-top:4px;">
+        <button type="button" id="export-all-btn" class="btn small">전체 백업 복사</button>
+        <button type="button" id="import-all-btn" class="btn small">백업 불러오기</button>
+        <button type="button" id="reset-all-btn" class="btn small">초기값 복원</button>
+      </div>
+    </div>
+  </details>
+</div>
+</div>
+
+<video id="capture-video" autoplay muted playsinline style="display:none;"></video>
+
+<script>
+(function(){
+"use strict";
+const QS = new URLSearchParams(location.search);
+const PROXY_VID = QS.get("player");
+
+// ===== 유튜브 프록시 전용 모드 (?player=VIDEO_ID) =====
+if(PROXY_VID){
+  document.body.className="proxy-mode";
+  const host=QS.get("host")==="nc"?"https://www.youtube-nocookie.com":"https://www.youtube.com";
+  document.body.innerHTML=`<div id="yt-holder" style="width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;color:#cfe0f0;font-size:12px;">영상 불러오는 중...</div>`;
+  const sendErr=code=>{try{window.parent.postMessage({source:"val_yt_proxy",id:PROXY_VID,code},"*");}catch{}const h=document.getElementById("yt-holder");if(h)h.innerHTML=`<div style="padding:12px;text-align:center;">재생 오류 코드: <b>${code}</b></div>`;};
+  if(!/^https?:/.test(location.protocol)){sendErr("FILE_PROTO");return;}
+  let settled=false;const tmr=setTimeout(()=>{if(!settled)sendErr("TIMEOUT");},10000);
+  window.onYouTubeIframeAPIReady=()=>{
+    try{
+      document.getElementById("yt-holder").innerHTML=`<div id="yt-el"></div>`;
+      new YT.Player("yt-el",{width:"100%",height:"100%",videoId:PROXY_VID,host,playerVars:{autoplay:1,mute:1,playsinline:1,rel:0,modestbranding:1,loop:1,playlist:PROXY_VID,enablejsapi:1,origin:location.origin},events:{onReady:e=>{settled=true;clearTimeout(tmr);try{e.target.mute();e.target.playVideo();}catch{}},onStateChange:e=>{if(e.data===1){settled=true;clearTimeout(tmr);}},onError:e=>{settled=true;clearTimeout(tmr);sendErr(e.data);}}});
+    }catch{settled=true;clearTimeout(tmr);sendErr("API_INIT");}
+  };
+  const sc=document.createElement("script");sc.src="https://www.youtube.com/iframe_api";sc.onerror=()=>{settled=true;clearTimeout(tmr);sendErr("API_BLOCKED");};document.head.appendChild(sc);
+  return;
+}
+
+const IS_POP = QS.get("overlay")==="1";
+if(IS_POP){document.body.classList.add("overlay-only");document.title="VAL V9 (Alt+Tab)";}
+
+const BASE_AGENTS=["제트","레이즈","레이나","피닉스","요루","네온","아이소","웨이레이","소바","브리치","스카이","케이/오","페이드","게코","테호","브림스톤","바이퍼","오멘","아스트라","하버","클로브","킬조이","사이퍼","세이지","체임버","데드록","바이스","허시","워든","믹스","비토"];
+const ROLE_COL={"제트":"#e04f5f","레이즈":"#e04f5f","레이나":"#e04f5f","피닉스":"#e04f5f","요루":"#e04f5f","네온":"#e04f5f","아이소":"#e04f5f","웨이레이":"#e04f5f","소바":"#27a886","브리치":"#27a886","스카이":"#27a886","케이/오":"#27a886","페이드":"#27a886","게코":"#27a886","테호":"#27a886","브림스톤":"#5c78e6","바이퍼":"#5c78e6","오멘":"#5c78e6","아스트라":"#5c78e6","하버":"#5c78e6","클로브":"#5c78e6","킬조이":"#c9942a","사이퍼":"#c9942a","세이지":"#c9942a","체임버":"#c9942a","데드록":"#c9942a","바이스":"#c9942a","허시":"#8c5de3","워든":"#8c5de3","믹스":"#8c5de3","비토":"#8c5de3"};
+
+const MAPS={
+  "바인드":{note:"중앙 없음 · 단방향 TP 2개",rects:[[32,4,36,12,"def","수비"],[28,84,44,12,"atk","공격"],[10,22,26,26,"site","A"],[64,22,26,26,"site","B"],[8,48,12,28,"floor","욕탕"],[24,48,16,26,"floor","A숏"],[36,24,10,24,"floor","램프"],[56,48,14,24,"floor","창문"],[76,48,14,30,"floor","B롱"],[80,22,12,18,"floor","엘보"],[20,74,60,10,"floor","로비"],[36,16,28,10,"floor","CT"]],gim:[["tp",35,56,60,62,"TP1"],["tp",80,64,18,72,"TP2"]],lbl:[[22,30,"트럭"],[74,32,"컨테이너"],[82,58,"정원"]]},
+  "헤이븐":{note:"3개 사이트(A·B·C) · 진입로 5개",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[8,22,22,24,"site","A"],[39,26,22,20,"site","B"],[70,22,22,24,"site","C"],[6,46,10,34,"floor","A롱"],[18,46,12,26,"floor","A숏"],[28,52,10,14,"floor","하수"],[40,48,20,24,"mid","미드"],[62,34,10,24,"floor","차고"],[78,46,14,34,"floor","C롱"],[20,15,60,8,"floor","CT"],[14,75,72,10,"floor","로비"]],gim:[],lbl:[[18,22,"헤븐"],[48,58,"창문"],[85,68,"C로비"]]},
+  "로터스":{note:"3개 사이트 · 회전문 2개 · 젬도어",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[8,20,22,24,"site","A"],[40,28,20,20,"site","B"],[70,20,22,24,"site","C"],[8,46,16,28,"floor","A잔해"],[26,36,12,16,"floor","나무"],[42,48,16,26,"mid","B메인"],[62,36,8,16,"floor","폭포"],[74,46,16,28,"floor","C언덕"],[20,14,60,8,"floor","CT"],[14,74,72,11,"floor","로비"]],gim:[["rot",25,48,25,48,"회전A"],["rot",66,44,66,44,"회전C"],["door",34,52,40,52,"젬문"]],lbl:[[16,56,"잔해"],[82,56,"언덕"],[20,20,"드랍"]]},
+  "선셋":{note:"3개 공격로 · B사이트 중앙 기둥",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[10,22,24,24,"site","A"],[64,22,26,26,"site","B"],[8,48,14,26,"floor","A메인"],[24,42,12,18,"floor","엘보"],[40,28,20,44,"mid","미드"],[54,34,12,16,"floor","시장"],[74,48,16,26,"floor","B메인"],[73,30,8,10,"block","기둥"],[24,15,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[["door",58,42,64,42,"문"]],lbl:[[48,56,"타일"],[64,28,"보바"],[28,52,"엘보"]]},
+  "어비스":{note:"장외 낙사 · 파괴문 · 로프",rects:[[2,20,8,26,"void","낙사"],[90,20,8,26,"void","낙사"],[44,42,12,12,"void","낙사"],[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[11,22,23,24,"site","A"],[65,22,24,24,"site","B"],[12,48,14,26,"floor","A메인"],[38,24,24,48,"mid","미드"],[74,48,14,26,"floor","B메인"],[24,15,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[["door",34,40,39,40,"파괴문"],["zip",50,24,50,38,"로프"],["zip",32,20,32,30,"로프"]],lbl:[[18,34,"다리"],[74,34,"위험"],[48,64,"벤트"]]},
+  "코로드":{note:"A ㄱ자 벽 · 좁고 긴 미드 · 대각 백업",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[10,22,24,24,"site","A"],[66,22,24,24,"site","B"],[10,48,14,26,"floor","A메인"],[24,44,14,14,"floor","안뜰"],[42,24,16,48,"mid","미드"],[62,36,10,16,"floor","B링크"],[76,48,14,26,"floor","B메인"],[24,15,52,9,"floor","대각백업"],[16,74,68,11,"floor","로비"]],gim:[],lbl:[[18,44,"ㄱ벽"],[32,30,"엘보"],[78,36,"경사"]]},
+  "서밋":{note:"낙하 수정 문 3개 · 넓은 미드",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[10,22,24,24,"site","A"],[66,22,24,24,"site","B"],[10,48,14,26,"floor","A메인"],[26,40,12,16,"floor","A링크"],[38,26,24,44,"mid","미드"],[62,40,12,16,"floor","B링크"],[76,48,14,26,"floor","B메인"],[24,15,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[["door",28,18,34,24,"수정A"],["door",46,36,54,36,"미드문"],["door",66,24,72,18,"수정B"]],lbl:[[20,36,"정원"],[50,52,"타일"],[80,36,"포켓"]]},
+  "어센트":{note:"※ 제외 · 넓은 미드 · 폭탄문 2개",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[10,22,24,24,"site","A"],[66,22,24,24,"site","B"],[10,48,14,26,"floor","A메인"],[28,38,10,16,"floor","나무"],[38,28,24,44,"mid","미드"],[58,34,10,18,"floor","시장"],[76,48,14,26,"floor","B메인"],[24,15,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[["door",31,40,31,47,"A문"],["door",65,36,65,44,"B문"]],lbl:[[12,60,"와인"],[22,34,"발전기"],[78,28,"보트"]]},
+  "스플릿":{note:"※ 제외 · 중앙 고지대 · 로프 2개",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[10,20,24,24,"site","A"],[66,20,24,24,"site","B"],[10,46,14,28,"floor","A메인"],[24,36,12,18,"floor","경사로"],[40,30,20,40,"mid","미드"],[34,26,12,12,"floor","환기구"],[62,34,12,14,"floor","메일"],[76,46,14,28,"floor","B메인"],[24,14,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[["zip",38,28,38,38,"로프A"],["zip",66,36,66,44,"로프B"]],lbl:[[24,22,"헤븐"],[76,22,"헤븐"],[28,60,"하수구"]]},
+  "아이스박스":{note:"※ 제외 · 1·2층 고저차 · 집라인",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[10,20,26,26,"site","A"],[64,20,26,26,"site","B"],[10,48,16,26,"floor","A메인"],[40,24,20,48,"mid","미드"],[52,24,14,14,"floor","키친"],[74,48,16,26,"floor","B그린"],[24,14,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[["zip",14,26,34,26,"집라인"]],lbl:[[26,36,"2층"],[48,42,"튜브"],[76,34,"옐로우"]]},
+  "브리즈":{note:"※ 제외 · 초대형 원거리 맵",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[8,20,28,28,"site","A"],[66,22,26,24,"site","B"],[8,50,16,26,"floor","동굴"],[26,48,12,16,"floor","상점"],[38,24,26,50,"mid","넓은미드"],[74,48,16,26,"floor","B메인"],[24,14,52,8,"floor","CT"],[14,76,72,10,"floor","로비"]],gim:[["door",36,36,36,44,"철문"]],lbl:[[22,34,"피라미드"],[50,48,"기둥"],[64,34,"터널"]]},
+  "프랙처":{note:"※ 제외 · 중앙 수비 / 양방향 공격",rects:[[36,40,28,20,"def","수비(중앙)"],[32,4,36,10,"atk","공격(북)"],[32,86,36,10,"atk","공격(남)"],[8,34,22,32,"site","A"],[70,34,22,32,"site","B"],[10,16,18,18,"floor","안테나"],[10,66,18,18,"floor","A메인"],[72,16,18,18,"floor","오락실"],[72,66,18,18,"floor","B메인"]],gim:[["zip",24,12,76,12,"집라인"],["zip",24,88,76,88,"집라인"]],lbl:[[26,48,"모래"],[74,48,"타워"],[50,68,"커넥터"]]},
+  "펄":{note:"※ 제외 · 기믹 없음 · 복잡한 미드",rects:[[34,4,32,11,"def","수비"],[30,85,40,11,"atk","공격"],[12,22,20,20,"site","A"],[64,20,26,28,"site","B"],[10,44,14,30,"floor","A메인"],[26,36,14,22,"floor","아트"],[40,34,20,36,"mid","좁은미드"],[58,36,10,16,"floor","이중문"],[74,48,16,28,"floor","긴 B메인"],[24,14,52,8,"floor","CT"],[16,74,68,11,"floor","로비"]],gim:[],lbl:[[20,32,"더그아웃"],[50,52,"광장"],[82,62,"램프"]]}
+};
+
+const THEMES={
+  dark:{bg:"#081018",grid:"rgba(95,128,160,.12)",floor:"#162433",border:"#324c66",site:"rgba(255,70,85,.22)",siteS:"#ff5a67",mid:"rgba(74,116,158,.22)",def:"rgba(30,158,127,.22)",atk:"rgba(255,95,109,.20)",voidB:"rgba(255,165,0,.15)",txt:"#d6e4f0"},
+  blue:{bg:"#071424",grid:"rgba(80,155,255,.14)",floor:"#122a47",border:"#2f649e",site:"rgba(255,82,119,.24)",siteS:"#ff6b8b",mid:"rgba(44,112,184,.28)",def:"rgba(46,213,179,.24)",atk:"rgba(255,107,129,.22)",voidB:"rgba(255,180,50,.16)",txt:"#d9ecff"},
+  contrast:{bg:"#000",grid:"rgba(255,255,255,.08)",floor:"#1c1c1c",border:"#7a8c9e",site:"rgba(255,40,60,.34)",siteS:"#ff4655",mid:"rgba(120,140,160,.25)",def:"rgba(0,230,160,.26)",atk:"rgba(255,80,80,.26)",voidB:"rgba(255,210,0,.22)",txt:"#fff"},
+  classic:{bg:"#141d24",grid:"rgba(255,255,255,.06)",floor:"#2c3b47",border:"#667e91",site:"rgba(232,197,71,.24)",siteS:"#f5d76e",mid:"rgba(95,120,138,.26)",def:"rgba(69,183,163,.26)",atk:"rgba(235,94,85,.24)",voidB:"rgba(200,70,70,.2)",txt:"#eef4f8"}
+};
+
+const DEFAULT_LINEUPS=[
+  {id:"s01",map:"바인드",agent:"바이퍼",side:"수비",skill:"장막/연기",tag:"필수",align:"조준선",title:"B사이트 수비 바이퍼 연막 세팅 (42초)",stand:"B사이트/가든",aim:"쇼츠 기준점",sx:76,sy:34,tx:76,ty:56,ytId:"nWUENa78ibY"},
+  {id:"s02",map:"바인드",agent:"바이퍼",side:"수비",skill:"독성 연기",tag:"프로",align:"HUD",title:"B → A 메인 원거리 독성 연기 (35초)",stand:"B사이트 뒤",aim:"HUD A메인",sx:74,sy:30,tx:28,ty:58,ytId:"Z0dDB3mX73U"},
+  {id:"s03",map:"바인드",agent:"바이퍼",side:"수비",skill:"독성 연기",tag:"프로",align:"조준선",title:"A숏 원웨이 각구체 (36초)",stand:"CT/B 지원",aim:"A숏 원웨이",sx:50,sy:22,tx:30,ty:54,ytId:"0r5g963bzMI"},
+  {id:"s04",map:"바인드",agent:"바이퍼",side:"공격",skill:"독성 장막",tag:"필수",align:"조준선",title:"바인드 바이퍼 초간단 장막 (23초)",stand:"공격 로비",aim:"미니맵 라인",sx:28,sy:76,tx:22,ty:28,ytId:"J9PBMRK8ReY"},
+  {id:"s05",map:"바인드",agent:"바이퍼",side:"공격",skill:"장막/연기",tag:"프로",align:"조준선",title:"NS Ivy A사이트 럴킹 셋업 (57초)",stand:"A 숏/욕탕",aim:"프로 실전",sx:20,sy:66,tx:26,ty:34,ytId:"NHAJldAwbk4"},
+  {id:"s06",map:"바인드",agent:"브림스톤",side:"공격",skill:"소이탄",tag:"필수",align:"HUD",title:"바인드 브림 기본 각폭 (23초)",stand:"A 숏 안전구역",aim:"A 기본설",sx:32,sy:72,tx:22,ty:34,ytId:"oHXypDrqw1k"},
+  {id:"s07",map:"바인드",agent:"브림스톤",side:"공격",skill:"소이탄",tag:"필수",align:"조준선",title:"바인드 B사이트 각폭 (13초)",stand:"B 롱 안전구역",aim:"B 기본설",sx:82,sy:72,tx:74,ty:32,ytId:"xR5uP3twyJ8"},
+  {id:"s08",map:"바인드",agent:"케이/오",side:"공격",skill:"제로/포인트",tag:"필수",align:"조준선",title:"바인드 사이트 전체 각칼 (11초)",stand:"A 숏/로비",aim:"사이트 억제",sx:30,sy:70,tx:24,ty:30,ytId:"ZxpfqnNoCrU"},
+  {id:"s09",map:"헤이븐",agent:"소바",side:"공격",skill:"정찰 화살",tag:"필수",align:"조준선",title:"헤이븐 A사이트 전체 각리콘 (21초)",stand:"A 롱 입구",aim:"A 사이트 스캔",sx:11,sy:70,tx:18,ty:30,ytId:"mV2N4JHXADg"},
+  {id:"s10",map:"헤이븐",agent:"소바",side:"수비",skill:"정찰 화살",tag:"필수",align:"조준선",title:"헤이븐 A사이트 수비 각리콘 (13초)",stand:"A 사이트/헤븐",aim:"A 진입 정찰",sx:20,sy:24,tx:14,ty:60,ytId:"o0rc-RW1qO8"},
+  {id:"s11",map:"헤이븐",agent:"소바",side:"공격",skill:"정찰 화살",tag:"프로",align:"조준선",title:"소바 헤이븐 A 공격 리콘 (23초)",stand:"A 숏/로비",aim:"A 뒷벽 리콘",sx:22,sy:68,tx:22,ty:26,ytId:"ovmaHhLzVL4"},
+  {id:"s12",map:"헤이븐",agent:"게코",side:"공격",skill:"폭파 지옥",tag:"필수",align:"HUD",title:"게코 헤이븐 C박스 각폭 (30초)",stand:"C 롱 입구",aim:"C 기본설",sx:84,sy:72,tx:80,ty:32,ytId:"CDV648BoN9s"},
+  {id:"s13",map:"헤이븐",agent:"브림스톤",side:"공격",skill:"소이탄",tag:"프로",align:"HUD",title:"헤이븐 브림 각폭 & 역습 (58초)",stand:"공격 안전구역",aim:"해체 저지",sx:14,sy:74,tx:20,ty:34,ytId:"3bgTQ1U5fjM"},
+  {id:"s14",map:"로터스",agent:"페이드",side:"공격",skill:"귀체",tag:"필수",align:"조준선",title:"로터스 A메인 10초 각귀체 (13초)",stand:"A 로비 벽",aim:"A 잔해 주도권",sx:14,sy:74,tx:16,ty:50,ytId:"rMXqIAyyyfU"},
+  {id:"s15",map:"로터스",agent:"페이드",side:"공격",skill:"귀체",tag:"프로",align:"조준선",title:"챔피언스 로터스 A메인 귀체 (11초)",stand:"A 로비 입구",aim:"대회 실전",sx:18,sy:72,tx:20,ty:44,ytId:"VgVc-4K3jLA"},
+  {id:"s16",map:"로터스",agent:"페이드",side:"수비",skill:"귀체",tag:"프로",align:"조준선",title:"라키아 빠른 백업 A귀체 (23초)",stand:"A 나무 라인",aim:"A 잔해 인포",sx:26,sy:34,tx:16,ty:58,ytId:"cwXFCDOLuOM"},
+  {id:"s17",map:"로터스",agent:"케이/오",side:"공격",skill:"제로/포인트",tag:"필수",align:"조준선",title:"로터스 사이트 전체 각칼 (14초)",stand:"공격 로비",aim:"감시자 억제",sx:16,sy:76,tx:18,ty:30,ytId:"0XrgJ71LJfE"},
+  {id:"s18",map:"선셋",agent:"사이퍼",side:"수비",skill:"사이버 감옥",tag:"필수",align:"조준선",title:"선셋 2.0 B메인 원웨이 (41초)",stand:"B 사이트",aim:"B 메인 원웨이",sx:76,sy:38,tx:80,ty:52,ytId:"1PtSEDMkTu4"},
+  {id:"s19",map:"선셋",agent:"사이퍼",side:"수비",skill:"사이버 감옥",tag:"필수",align:"조준선",title:"선셋 A 엘보 수비 원웨이 (25초)",stand:"A 엘보",aim:"A 엘보 원웨이",sx:26,sy:34,tx:28,ty:48,ytId:"uHMOMqHEqeY"},
+  {id:"s20",map:"선셋",agent:"사이퍼",side:"수비",skill:"사이버 감옥",tag:"프로",align:"조준선",title:"선셋 A 수비 메인 원웨이 (21초)",stand:"A 사이트",aim:"A 메인 원웨이",sx:18,sy:34,tx:14,ty:52,ytId:"2UrcqWSp4ks"},
+  {id:"s21",map:"어비스",agent:"소바",side:"공격",skill:"정찰 화살",tag:"필수",align:"조준선",title:"어비스 A사이트 전체 각리콘 (38초)",stand:"A 메인 진입전",aim:"A 사이트 스캔",sx:18,sy:70,tx:22,ty:30,ytId:"8CQYot1GPx0"},
+  {id:"s22",map:"어비스",agent:"소바",side:"수비",skill:"정찰 화살",tag:"필수",align:"조준선",title:"어비스 A로비 각리콘 (27초)",stand:"A 사이트 수비",aim:"A 로비 체크",sx:22,sy:30,tx:18,ty:66,ytId:"k5peEaLsPBY"},
+  {id:"s23",map:"어비스",agent:"소바",side:"수비",skill:"정찰 화살",tag:"필수",align:"조준선",title:"어비스 A사이트 12초 각리콘 (12초)",stand:"A 수비 뒷라인",aim:"카운터 리콘",sx:26,sy:24,tx:18,ty:54,ytId:"I3pl_b4y-lM"},
+  {id:"s24",map:"어비스",agent:"사이퍼",side:"수비",skill:"함정/감옥",tag:"프로",align:"조준선",title:"어비스 사이퍼 수비 세팅 (18초)",stand:"B 사이트",aim:"구매단계 셋업",sx:76,sy:32,tx:80,ty:52,ytId:"CKpdCy8BPbU"},
+  {id:"s25",map:"어비스",agent:"요루",side:"공격",skill:"관문/기만",tag:"프로",align:"조준선",title:"어비스 요루 실전 라인업 (20초)",stand:"미드/A 진입",aim:"텔포/플래시",sx:48,sy:66,tx:24,ty:32,ytId:"tKaQMvF1OtA"},
+  {id:"s26",map:"코로드",agent:"페이드",side:"수비",skill:"귀체",tag:"필수",align:"조준선",title:"코로드 B메인 수비 각귀체 (24초)",stand:"B 사이트 수비",aim:"B 메인 정찰",sx:76,sy:30,tx:82,ty:58,ytId:"Nd_ldgHw5Sw"},
+  {id:"s27",map:"코로드",agent:"페이드",side:"공격",skill:"귀체",tag:"필수",align:"조준선",title:"코로드 B사이트 공격 각귀체 (25초)",stand:"B 메인 입구",aim:"B 사이트 스캔",sx:82,sy:70,tx:76,ty:32,ytId:"ZloF09wWdHU"},
+  {id:"s28",map:"코로드",agent:"페이드",side:"수비",skill:"귀체",tag:"필수",align:"조준선",title:"코로드 A 수비 쉬운 각귀체 (14초)",stand:"A 엘보 수비",aim:"A 메인 체크",sx:24,sy:30,tx:16,ty:56,ytId:"n2i6VpHH80c"},
+  {id:"s29",map:"코로드",agent:"게코",side:"공격",skill:"폭파 지옥",tag:"필수",align:"HUD",title:"코로드 게코 실전 각폭 (27초)",stand:"A 메인",aim:"스파이크 견제",sx:16,sy:72,tx:22,ty:32,ytId:"yZfHjqt1oHc"},
+  {id:"s30",map:"서밋",agent:"비토",side:"수비",skill:"목조르기",tag:"프로",align:"조준선",title:"서밋 비토 수비 B 셋업 (45초)",stand:"B 사이트",aim:"B 메인/링크",sx:76,sy:30,tx:82,ty:54,ytId:"rnrNYut41xg"},
+  {id:"s31",map:"어센트",agent:"소바",side:"공격",skill:"정찰 화살",tag:"필수",align:"조준선",title:"어센트 A사이트 각리콘 (18초)",stand:"A 메인/로비",aim:"지붕 고각",sx:16,sy:70,tx:22,ty:28,ytId:"dWgEFKYCkRU"},
+  {id:"s32",map:"어센트",agent:"소바",side:"공격",skill:"정찰 화살",tag:"필수",align:"조준선",title:"어센트 B사이트 각리콘 (22초)",stand:"B 메인 입구",aim:"B 사이트 스캔",sx:82,sy:70,tx:76,ty:32,ytId:"j8f68XvoWQA"},
+  {id:"s33",map:"어센트",agent:"킬조이",side:"수비",skill:"나노스웜",tag:"필수",align:"조준선",title:"어센트 킬조이 B사이트 셋업 (45초)",stand:"B 사이트",aim:"원콤 셋업",sx:76,sy:34,tx:82,ty:56,ytId:"6NHbErSlPkk"},
+  {id:"s34",map:"어센트",agent:"케이/오",side:"공격",skill:"칼/플래시",tag:"필수",align:"조준선",title:"케이오 어센트 B 공격 셋업 (15초)",stand:"B 메인 입구",aim:"각칼·각삥",sx:82,sy:70,tx:78,ty:36,ytId:"VaYujcUhpi4"},
+  {id:"s35",map:"스플릿",agent:"브림스톤",side:"공격",skill:"소이탄",tag:"필수",align:"HUD",title:"스플릿 브림 기본 각폭 (14초)",stand:"A 메인",aim:"A 기본설",sx:16,sy:70,tx:22,ty:32,ytId:"6rRkZage9Do"},
+  {id:"s36",map:"스플릿",agent:"게코",side:"공격",skill:"폭파 지옥",tag:"필수",align:"조준선",title:"게코 스플릿 A메인 각폭 (15초)",stand:"A 메인 진입전",aim:"A 사이트 각폭",sx:18,sy:68,tx:24,ty:30,ytId:"_xblve-ZAG8"},
+  {id:"s37",map:"아이스박스",agent:"바이퍼",side:"공격",skill:"독성 장막",tag:"필수",align:"조준선",title:"아이스박스 바이퍼 공격 연막 (27초)",stand:"공격 시작지점",aim:"필수 장막",sx:18,sy:70,tx:24,ty:30,ytId:"cAfOtTYs0rY"},
+  {id:"s38",map:"아이스박스",agent:"바이퍼",side:"수비",skill:"장막/연기",tag:"필수",align:"조준선",title:"아이스박스 바이퍼 수비 셋업 (33초)",stand:"B 사이트/키친",aim:"원웨이&장막",sx:74,sy:34,tx:80,ty:56,ytId:"4fNim-bqt-A"},
+  {id:"s39",map:"브리즈",agent:"바이퍼",side:"공격",skill:"뱀 이빨",tag:"필수",align:"HUD",title:"브리즈 A사이트 각독 (14초)",stand:"A 동굴 입구",aim:"A 피라미드",sx:16,sy:70,tx:22,ty:34,ytId:"fgrUuqpOM3M"},
+  {id:"s40",map:"브리즈",agent:"바이퍼",side:"공격",skill:"뱀 이빨",tag:"필수",align:"HUD",title:"브리즈 B사이트 각독 (26초)",stand:"B 메인",aim:"B 기본설",sx:82,sy:70,tx:76,ty:34,ytId:"s980MkiWKVk"},
+  {id:"s41",map:"프랙처",agent:"브림스톤",side:"공격",skill:"소이탄",tag:"필수",align:"HUD",title:"프랙처 A 브림 각폭 (17초)",stand:"A 메인",aim:"A 기본설",sx:18,sy:74,tx:20,ty:48,ytId:"y1z-FD0CbC4"},
+  {id:"s42",map:"프랙처",agent:"페이드",side:"공격",skill:"귀체",tag:"필수",align:"조준선",title:"프랙처 B메인 각귀체 (23초)",stand:"B 메인/오락실",aim:"B 사이트 스캔",sx:80,sy:74,tx:80,ty:48,ytId:"se4zSUOvpms"},
+  {id:"s43",map:"펄",agent:"브림스톤",side:"공격",skill:"소이탄",tag:"필수",align:"HUD",title:"펄 브림스톤 각폭 (15초)",stand:"B 롱/메인",aim:"B 설치 견제",sx:82,sy:74,tx:76,ty:34,ytId:"Sgj3Mc_KL6A"},
+  {id:"s44",map:"펄",agent:"케이/오",side:"수비",skill:"제로/포인트",tag:"필수",align:"조준선",title:"케이오 펄 수비 각칼 (10초)",stand:"A/B 수비",aim:"러시 억제",sx:22,sy:28,tx:16,ty:58,ytId:"CT-mWYvWrpI"}
+];
+
+const DEFAULT_CH=[
+  {name:"시안 클래식 십자선 (TenZ)",cat:"프로",type:"십자선",color:"#00ffff",glyph:"+",code:"0;s;1;P;c;5;h;0;m;1;0l;4;0o;2;0a;1;0f;0;1b;0;S;c;4;o;1"},
+  {name:"초록 도트 (헤드 원탭용)",cat:"프로",type:"기타",color:"#00ff66",glyph:"•",code:"0;P;c;1;d;1;0b;0;1b;0"},
+  {name:"흰색 미니 점 (각폭 추천)",cat:"프로",type:"기타",color:"#ffffff",glyph:"•",code:"0;P;d;1;f;0;0t;4;0l;1;0o;0;0a;1;0f;0;1b;0"},
+  {name:"초록 깔끔 십자선 (입문)",cat:"일반",type:"십자선",color:"#00ff66",glyph:"+",code:"0;P;c;1;o;1;0l;3;0o;2;0a;1;0f;0;1b;0"},
+  {name:"하늘색 원형 (셰리프 1황)",cat:"프로",type:"원형",color:"#5ce1e6",glyph:"○",code:"0;P;c;5;h;0;0t;1;0l;2;0o;1;0a;1;0f;0;1b;0"},
+  {name:"납작 네모 (사각형 프로)",cat:"프로",type:"사각형",color:"#ffffff",glyph:"□",code:"0;P;o;1;0t;4;0l;1;0o;1;0a;1;0f;0;1b;0"},
+  {name:"초소형 1픽셀 점 (어려움)",cat:"어려움",type:"기타",color:"#00ff66",glyph:"·",code:"0;P;c;1;h;0;d;1;z;1;0b;0;1b;0"},
+  {name:"대왕 빨간 십자가 (예능)",cat:"예능",type:"십자선",color:"#ff4655",glyph:"✚",code:"0;P;c;7;o;1;0l;14;0o;4;0a;1;0f;0;1b;0"}
+];
+
+const KEY="val_v9_state", PREV_KEY="val_v8_state", SIG_W=64, SIG_H=16, SP_S=24;
+const ch=("BroadcastChannel" in window)?new BroadcastChannel("val_v9_sync"):null;
+const $=id=>document.getElementById(id);
+
+const diagBar=$("diag-bar"),statusEl=$("status"),detectLog=$("detect-log"),spikeLog=$("spike-log"),mountPoint=$("mount-point"),
+overlayRoot=$("overlay-root"),liveDot=$("live-dot"),autoBadge=$("auto-badge"),spikeBadge=$("spike-badge"),
+spikeBarWrap=$("spike-bar-wrap"),spikeStateLbl=$("spike-state-lbl"),spikeBigNum=$("spike-big-num"),spikeFill=$("spike-fill"),
+foldBtn=$("fold-btn"),tm30=$("tm-30"),tm45=$("tm-45"),tabMapBtn=$("tab-map-btn"),tabShortsBtn=$("tab-shorts-btn"),tabChBtn=$("tab-ch-btn"),
+sharedFilters=$("shared-filters"),paneMap=$("pane-map"),paneShorts=$("pane-shorts"),paneCh=$("pane-ch"),
+mapSel=$("map-select"),agentSel=$("agent-select"),sideSel=$("side-select"),themeSel=$("map-theme-select"),
+bpCanvas=$("blueprint-canvas"),bpCtx=bpCanvas.getContext("2d"),bpInfo=$("bp-info"),bpSrcBtn=$("bp-src-btn"),
+agentTray=$("agent-tray"),agentStrip=$("agent-strip"),slotGrp=$("slot-grp"),
+cardEl=$("card"),counterEl=$("counter"),ovModeBtn=$("ov-mode-btn"),ovLearnBtn=$("ov-learn-btn"),ovMsg=$("ov-msg"),
+chCatSel=$("ch-cat-select"),chTypeSel=$("ch-type-select"),chListEl=$("ch-list"),
+videoEl=$("capture-video"),fullCanvas=$("full-canvas"),fullCtx=fullCanvas?fullCanvas.getContext("2d"):null,
+cropCanvas=$("crop-canvas"),cropCtx=cropCanvas?cropCanvas.getContext("2d"):null,
+spikeCanvas=$("spike-canvas"),spikeCtx=spikeCanvas?spikeCanvas.getContext("2d"):null,
+autoToggle=$("auto-toggle"),spikeAutoToggle=$("spike-auto-toggle"),beepToggle=$("beep-toggle"),
+learnedChips=$("learned-chips"),clearAgentSel=$("clear-agent-select");
+
+const workCanvas=document.createElement("canvas");workCanvas.width=SIG_W;workCanvas.height=SIG_H;
+const workCtx=workCanvas.getContext("2d",{willReadFrequently:true});
+const spWork=document.createElement("canvas");spWork.width=SP_S;spWork.height=SP_S;
+const spWorkCtx=spWork.getContext("2d",{willReadFrequently:true});
+
+const cropIn={x:$("crop-x"),y:$("crop-y"),w:$("crop-w"),h:$("crop-h"),th:$("threshold")};
+const spIn={x:$("sp-x"),y:$("sp-y"),w:$("sp-w"),th:$("sp-th"),off:$("sp-off")};
+
+function loadState(){
+  const def={lineups:DEFAULT_LINEUPS.slice(),crosshairs:DEFAULT_CH.slice(),favorites:[],templates:{},drawings:{},tokens:{},history:{},theme:"dark",useRealMap:true,mapRot:{},crop:{x:37,y:88,w:26,h:9,th:48},sp:{x:47.5,y:1.5,w:5,th:7,off:150}};
+  try{
+    const raw=localStorage.getItem(KEY)||localStorage.getItem(PREV_KEY);
+    if(!raw)return def;
+    const p=JSON.parse(raw);
+    return{lineups:Array.isArray(p.lineups)&&p.lineups.length?p.lineups:def.lineups,crosshairs:Array.isArray(p.crosshairs)&&p.crosshairs.length?p.crosshairs:def.crosshairs,favorites:Array.isArray(p.favorites)?p.favorites:[],templates:p.templates||{},drawings:p.drawings||{},tokens:p.tokens||{},history:p.history||{},theme:THEMES[p.theme]?p.theme:"dark",useRealMap:p.useRealMap!==false,mapRot:p.mapRot||{},crop:{...def.crop,...(p.crop||{})},sp:{...def.sp,...(p.sp||{})}};
+  }catch{return def;}
+}
+
+let state=loadState(),filtered=[],curIdx=0,activeTag="전체",activeAlign="전체",useNoCookie=false,isTall=false,replayN=0,
+bpTool="pin",selAgent="소바",selTeam="ally",selSlot="C",dragToken=null,isDrawing=false,drawDraft=null,
+capStream=null,pipWin=null,popWin=null,isFolded=false,isLearn=false,manualPause=0,pendAg=null,streak=0,pulse=false,
+prepTimer=null,prepSec=0,prepMode=0,lastYtErr=null,pendingMp4Url="";
+
+// ===== 스파이크 0.01초 카운트다운 상태 =====
+let spikeEndTs=0, spikeRedStreak=0, spikeLastSeen=0, spikeManual=false, spikeBeep7=false, spikeBeep35=false;
+
+const apiMapImgs={}, apiAgentIcons={}, apiAbilIcons={}, sessionBlobs={};
+let apiReady={maps:false,agents:false};
+
+async function loadValorantAssets(){
+  try{
+    const mr=await fetch("https://valorant-api.com/v1/maps?language=ko-KR");
+    if(mr.ok){const mj=await mr.json();(mj.data||[]).forEach(m=>{if(m.displayName&&m.displayIcon){const im=new Image();im.onload=()=>{apiMapImgs[m.displayName]=im;renderBlueprint();};im.src=m.displayIcon;}});apiReady.maps=true;}
+  }catch{}
+  try{
+    const ar=await fetch("https://valorant-api.com/v1/agents?language=ko-KR&isPlayableCharacter=true");
+    if(ar.ok){const aj=await ar.json(),sMap={Ability1:"Q",Ability2:"E",Grenade:"C",Ultimate:"X"};(aj.data||[]).forEach(a=>{if(!a.displayName)return;if(a.displayIcon){const im=new Image();im.onload=()=>{apiAgentIcons[a.displayName]={src:a.displayIcon,img:im};renderAgentStrip();renderBlueprint();};im.src=a.displayIcon;}apiAbilIcons[a.displayName]={};(a.abilities||[]).forEach(ab=>{const k=sMap[ab.slot];if(k&&ab.displayIcon){const im=new Image();im.onload=()=>{apiAbilIcons[a.displayName][k]=im;renderBlueprint();};im.src=ab.displayIcon;}});});apiReady.agents=true;}
+  }catch{}
+  renderDiag();
+}
+
+function save(bc=true){
+  try{const clean={...state,lineups:state.lineups.map(it=>({...it,videoUrl:(it.videoUrl||"").startsWith("blob:")?"":(it.videoUrl||"")}))};localStorage.setItem(KEY,JSON.stringify(clean));}catch{}
+  if(bc&&ch)ch.postMessage({type:"STATE"});
+}
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const getYtId=u=>{const s=(u||"").trim();if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;const m=s.match(/(?:shorts\/|watch\?v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);return m?m[1]:"";};
+function beep(f=880,d=.09){if(beepToggle&&!beepToggle.checked)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d);}catch{}}
+async function copySafe(t){const w=(pipWin&&!pipWin.closed)?pipWin:window;try{await w.navigator.clipboard.writeText(t);return true;}catch{}try{await navigator.clipboard.writeText(t);return true;}catch{}try{const a=w.document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";w.document.body.appendChild(a);a.select();const ok=w.document.execCommand("copy");w.document.body.removeChild(a);return ok;}catch{return false;}}
+
+// ===== 스파이크 타이머 제어 & 0.01초 UI 갱신 =====
+function setSpikeTimer(endTs, isManual=false, broadcast=true){
+  spikeEndTs = endTs || 0;
+  spikeManual = isManual;
+  spikeBeep7 = false;
+  spikeBeep35 = false;
+  if(spikeEndTs > 0) spikeLastSeen = Date.now();
+  if(broadcast && ch) ch.postMessage({type:"SPIKE_SYNC", endTs:spikeEndTs, manual:isManual});
+  updateSpikeUI();
+}
+
+function toggleManualSpike(){
+  if(spikeEndTs > 0){
+    setSpikeTimer(0, false, true);
+    ovMsg.textContent = "스파이크 타이머 초기화됨";
+  }else{
+    beep(660, .08);
+    setSpikeTimer(Date.now() + 45000, true, true);
+    ovMsg.textContent = "스파이크 45.00초 수동 시작됨 (다시 클릭 시 초기화)";
+  }
+}
+
+function updateSpikeUI(){
+  if(!spikeEndTs){
+    spikeBadge.textContent = "💣 --.--";
+    spikeBadge.className = "spike-badge";
+    spikeBarWrap.classList.remove("show");
+    return;
+  }
+  const remMs = spikeEndTs - Date.now();
+  if(remMs <= -2500){
+    setSpikeTimer(0, false, !IS_POP);
+    return;
+  }
+  const sec = Math.max(0, remMs / 1000);
+  const txt = sec.toFixed(2);
+  spikeBarWrap.classList.toggle("show", !isFolded);
+  spikeFill.style.width = `${Math.min(100, (sec / 45) * 100).toFixed(2)}%`;
+
+  if(sec <= 0){
+    spikeBadge.textContent = "💥 0.00s";
+    spikeBadge.className = "spike-badge crit";
+    spikeBigNum.textContent = "0.00s";
+    spikeStateLbl.textContent = "스파이크 폭발!";
+    spikeStateLbl.style.color = "#ff6b77";
+    spikeFill.style.background = "#ff4655";
+  }else if(sec < 3.5){
+    if(!spikeBeep35 && !IS_POP){ spikeBeep35=true; beep(1180,.12); }
+    spikeBadge.textContent = `💣 ${txt}s`;
+    spikeBadge.className = "spike-badge crit";
+    spikeBigNum.textContent = `${txt}s`;
+    spikeBigNum.style.color = "#ff6b77";
+    spikeStateLbl.textContent = "해체 불가 · 폭발 임박!";
+    spikeStateLbl.style.color = "#ff6b77";
+    spikeFill.style.background = "#ff4655";
+  }else if(sec < 7.0){
+    if(!spikeBeep7 && !IS_POP){ spikeBeep7=true; beep(920,.09); }
+    spikeBadge.textContent = `💣 ${txt}s`;
+    spikeBadge.className = "spike-badge half";
+    spikeBigNum.textContent = `${txt}s`;
+    spikeBigNum.style.color = "#ffd166";
+    spikeStateLbl.textContent = "7초 미만 · 반해체만 가능";
+    spikeStateLbl.style.color = "#ffd166";
+    spikeFill.style.background = "#ffd166";
+  }else{
+    spikeBadge.textContent = `💣 ${txt}s`;
+    spikeBadge.className = "spike-badge safe";
+    spikeBigNum.textContent = `${txt}s`;
+    spikeBigNum.style.color = "#7ef2d4";
+    spikeStateLbl.textContent = "스파이크 설치됨 · 해체 가능";
+    spikeStateLbl.style.color = "#7ef2d4";
+    spikeFill.style.background = "#38e5b4";
+  }
+}
+
+// ===== 고속(50ms) 상단 중앙 붉은 스파이크 아이콘 감지기 =====
+let spLogTick = 0;
+function tickSpikeDetect(){
+  if(IS_POP || !capStream || videoEl.readyState < 2 || !videoEl.videoWidth) return;
+  if(spikeAutoToggle && !spikeAutoToggle.checked) return;
+
+  const vw=videoEl.videoWidth, vh=videoEl.videoHeight;
+  const rx=+spIn.x.value/100, ry=+spIn.y.value/100, rw=+spIn.w.value/100;
+  const sw=vw*rw, sh=sw; // 상단 정사각 아이콘 기준
+  const sx=vw*rx, sy=vh*ry;
+
+  spWorkCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, SP_S, SP_S);
+  const d=spWorkCtx.getImageData(0, 0, SP_S, SP_S).data;
+  let redCnt=0, total=SP_S*SP_S;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i], g=d[i+1], b=d[i+2];
+    if(r > 155 && r > g * 1.6 && r > b * 1.6 && (r - Math.max(g, b)) > 55) redCnt++;
+  }
+  const pct = (redCnt / total) * 100;
+  const th = +spIn.th.value;
+  const isRedNow = pct >= th;
+
+  if(isRedNow){
+    spikeLastSeen = Date.now();
+    if(!spikeEndTs){
+      spikeRedStreak++;
+      if(spikeRedStreak >= 3){
+        spikeRedStreak = 0;
+        const offsetMs = +spIn.off.value || 0;
+        beep(820, .09);
+        setSpikeTimer(Date.now() + Math.max(1000, 45000 - offsetMs), false, true);
+      }
+    }
+  }else{
+    spikeRedStreak = 0;
+    if(spikeEndTs && !spikeManual && (Date.now() - spikeLastSeen > 3500)){
+      setSpikeTimer(0, false, true);
+    }
+  }
+
+  spLogTick++;
+  if(spLogTick % 5 === 0){
+    if(spikeCtx) spikeCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, spikeCanvas.width, spikeCanvas.height);
+    if(spikeLog){
+      spikeLog.className = isRedNow ? "status ok" : "status";
+      spikeLog.textContent = spikeEndTs
+        ? `스파이크 작동 중! (붉은 픽셀 ${pct.toFixed(1)}% / 기준 ${th}%)`
+        : `스파이크 감시 중 · 상단 붉은 픽셀 ${pct.toFixed(1)}% (기준 ${th}% 이상 시 45.00초 자동 시작)`;
+    }
+  }
+}
+
+function renderDiag(){
+  if(!diagBar)return;
+  const hasPip="documentPictureInPicture" in window;
+  diagBar.innerHTML=`<span class="diag-pill ok">맵: 13개(${apiReady.maps?"공식":"도식"})</span><span class="diag-pill ok">요원: ${BASE_AGENTS.length}명</span><span class="diag-pill ok">쇼츠: ${state.lineups.length}개</span><span class="diag-pill ${hasPip?"ok":"warn"}">PIP: ${hasPip?"지원":"팝업"}</span><span class="diag-pill ${capStream?"ok":""}">화면연결: ${capStream?"작동중":"대기"}</span>`;
+}
+
+function initSelects(){
+  const mk=Object.keys(MAPS),mHtml=mk.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  const pm=mapSel.value||"바인드",pa=agentSel.value||"전체 요원";
+  mapSel.innerHTML=mHtml;if(mk.includes(pm))mapSel.value=pm;
+  agentSel.innerHTML=["전체 요원",...BASE_AGENTS].map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  if(["전체 요원",...BASE_AGENTS].includes(pa))agentSel.value=pa;
+  if($("add-map"))$("add-map").innerHTML=mHtml;
+  if($("add-agent"))$("add-agent").innerHTML=BASE_AGENTS.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  if(clearAgentSel)clearAgentSel.innerHTML=BASE_AGENTS.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  themeSel.value=state.theme;bpSrcBtn.textContent=state.useRealMap?"실제맵":"도식맵";
+  renderAgentStrip();renderDiag();
+}
+
+function renderAgentStrip(){
+  agentStrip.innerHTML=BASE_AGENTS.map(a=>{
+    const ic=apiAgentIcons[a],col=ROLE_COL[a]||"#4b647d";
+    const inner=ic?`<img src="${esc(ic.src)}" alt="${esc(a)}" />`:esc(a.slice(0,2));
+    return `<button type="button" class="ag-chip ${selAgent===a?"active":""}" data-pick-ag="${esc(a)}"><span class="ag-dot" style="background:${col}">${inner}</span><span>${esc(a)}</span></button>`;
+  }).join("");
+}
+
+function pushHist(m,t){if(!state.history[m])state.history[m]=[];state.history[m].push(t);if(state.history[m].length>40)state.history[m].shift();}
+
+function drawArrow(ctx,x1,y1,x2,y2,col,dash=false){
+  ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=2.2;if(dash)ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
+  const a=Math.atan2(y2-y1,x2-x1),h=8;
+  ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));ctx.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));ctx.closePath();ctx.fill();ctx.restore();
+}
+
+function renderBlueprint(){
+  const w=bpCanvas.width,h=bpCanvas.height,mn=mapSel.value||"바인드",bp=MAPS[mn]||MAPS["바인드"],th=THEMES[state.theme]||THEMES.dark;
+  bpCtx.fillStyle=th.bg;bpCtx.fillRect(0,0,w,h);
+  const realImg=apiMapImgs[mn];
+  if(state.useRealMap&&realImg){
+    const deg=((state.mapRot[mn]||0)%360+360)%360;
+    bpCtx.save();bpCtx.translate(w/2,h/2);bpCtx.rotate(deg*Math.PI/180);bpCtx.globalAlpha=.92;bpCtx.drawImage(realImg,-w/2,-h/2,w,h);bpCtx.restore();
+    bpCtx.fillStyle="rgba(8,16,24,.18)";bpCtx.fillRect(0,0,w,h);
+  }else{
+    bpCtx.strokeStyle=th.grid;bpCtx.lineWidth=1;
+    for(let g=24;g<w;g+=24){bpCtx.beginPath();bpCtx.moveTo(g,0);bpCtx.lineTo(g,h);bpCtx.stroke();bpCtx.beginPath();bpCtx.moveTo(0,g);bpCtx.lineTo(w,g);bpCtx.stroke();}
+    bp.rects.forEach(([rx,ry,rw,rh,k,lb])=>{
+      const x=rx/100*w,y=ry/100*h,bw=rw/100*w,bh=rh/100*h;bpCtx.lineWidth=k==="site"?2:1.2;
+      bpCtx.fillStyle=k==="site"?th.site:k==="def"?th.def:k==="atk"?th.atk:k==="mid"?th.mid:k==="void"?th.voidB:k==="block"?"#0a0f14":th.floor;
+      bpCtx.strokeStyle=k==="site"?th.siteS:k==="def"?"#36d1ab":k==="atk"?"#ff6b77":k==="void"?"#f5a623":th.border;
+      bpCtx.fillRect(x,y,bw,bh);bpCtx.strokeRect(x,y,bw,bh);
+      if(lb){bpCtx.textAlign="center";bpCtx.textBaseline="middle";bpCtx.fillStyle=k==="site"?th.siteS:k==="void"?"#ffb84d":th.txt;bpCtx.font=k==="site"?"bold 20px Malgun Gothic":"bold 10px Malgun Gothic";bpCtx.fillText(lb,x+bw/2,y+bh/2);}
+    });
+    bpCtx.font="9px Malgun Gothic";bpCtx.fillStyle="rgba(210,226,240,.75)";bpCtx.textAlign="center";
+    bp.lbl.forEach(([lx,ly,t])=>bpCtx.fillText(t,lx/100*w,ly/100*h));
+    bp.gim.forEach(([t,x1p,y1p,x2p,y2p,txt])=>{
+      const x1=x1p/100*w,y1=y1p/100*h,x2=x2p/100*w,y2=y2p/100*h;
+      if(t==="tp"){drawArrow(bpCtx,x1,y1,x2,y2,"#b388ff",true);bpCtx.fillStyle="#d1b3ff";bpCtx.font="bold 9px sans-serif";bpCtx.fillText(txt,(x1+x2)/2,(y1+y2)/2-6);}
+      else if(t==="door"){bpCtx.strokeStyle="#ffd166";bpCtx.lineWidth=4;bpCtx.beginPath();bpCtx.moveTo(x1,y1);bpCtx.lineTo(x2,y2);bpCtx.stroke();}
+      else if(t==="rot"){bpCtx.beginPath();bpCtx.arc(x1,y1,9,0,Math.PI*2);bpCtx.strokeStyle="#ffd166";bpCtx.lineWidth=2;bpCtx.stroke();bpCtx.fillStyle="#ffd166";bpCtx.font="bold 9px sans-serif";bpCtx.fillText("↻",x1,y1+1);}
+      else if(t==="zip"){bpCtx.strokeStyle="#4dd0e1";bpCtx.lineWidth=2;bpCtx.setLineDash([3,3]);bpCtx.beginPath();bpCtx.moveTo(x1,y1);bpCtx.lineTo(x2,y2);bpCtx.stroke();bpCtx.setLineDash([]);}
+    });
+  }
+  const shs=state.drawings[mn]||[],allSh=drawDraft?[...shs,drawDraft]:shs;
+  allSh.forEach(s=>{
+    if(s.type==="smoke"){bpCtx.beginPath();bpCtx.arc(s.x/100*w,s.y/100*h,20,0,Math.PI*2);bpCtx.fillStyle="rgba(116,192,252,.36)";bpCtx.fill();bpCtx.strokeStyle="#74c0fc";bpCtx.lineWidth=2;bpCtx.stroke();}
+    else if(s.type==="arrow")drawArrow(bpCtx,s.x1/100*w,s.y1/100*h,s.x2/100*w,s.y2/100*h,"#ffd166",false);
+  });
+  filtered.forEach((it,idx)=>{
+    const sx=it.sx/100*w,sy=it.sy/100*h,tx=it.tx/100*w,ty=it.ty/100*h,sel=idx===curIdx;
+    drawArrow(bpCtx,sx,sy,tx,ty,sel?"#7ef2d4":"rgba(126,242,212,.45)",!sel);
+    bpCtx.beginPath();bpCtx.arc(sx,sy,sel?10:8,0,Math.PI*2);bpCtx.fillStyle=sel?"#19a985":"#224a42";bpCtx.fill();bpCtx.lineWidth=sel?2.5:1.5;bpCtx.strokeStyle=sel?"#fff":"#7ef2d4";bpCtx.stroke();
+    bpCtx.fillStyle="#fff";bpCtx.font="bold 10px sans-serif";bpCtx.textAlign="center";bpCtx.textBaseline="middle";bpCtx.fillText(String(idx+1),sx,sy+.5);
+    bpCtx.beginPath();bpCtx.arc(tx,ty,sel?7:5,0,Math.PI*2);bpCtx.fillStyle=sel?"#ff4655":"rgba(255,70,85,.78)";bpCtx.fill();bpCtx.lineWidth=1.4;bpCtx.strokeStyle="#fff";bpCtx.stroke();
+  });
+  (state.tokens[mn]||[]).forEach(tk=>{
+    const x=tk.x/100*w,y=tk.y/100*h,r=tk.kind==="agent"?14:11,ring=tk.team==="enemy"?"#ff4655":"#38e5b4";
+    bpCtx.save();bpCtx.beginPath();bpCtx.arc(x,y,r,0,Math.PI*2);bpCtx.fillStyle=tk.kind==="agent"?(ROLE_COL[tk.agent]||"#2b3f54"):"#172432";bpCtx.fill();bpCtx.lineWidth=2.5;bpCtx.strokeStyle=ring;bpCtx.stroke();
+    const img=tk.kind==="agent"?(apiAgentIcons[tk.agent]&&apiAgentIcons[tk.agent].img):(apiAbilIcons[tk.agent]&&apiAbilIcons[tk.agent][tk.slot]);
+    if(img){bpCtx.beginPath();bpCtx.arc(x,y,r-1.5,0,Math.PI*2);bpCtx.clip();bpCtx.drawImage(img,x-r+1.5,y-r+1.5,(r-1.5)*2,(r-1.5)*2);}
+    else{bpCtx.fillStyle="#fff";bpCtx.font="bold 9px Malgun Gothic";bpCtx.textAlign="center";bpCtx.textBaseline="middle";bpCtx.fillText(tk.kind==="agent"?tk.agent.slice(0,2):tk.slot,x,y+.5);}
+    bpCtx.restore();
+    if(tk.kind==="skill"){bpCtx.fillStyle=ring;bpCtx.font="bold 8px sans-serif";bpCtx.textAlign="center";bpCtx.fillText(tk.slot,x,y+r+7);}
+  });
+  bpCtx.fillStyle="rgba(8,16,24,.78)";bpCtx.fillRect(6,6,w-12,18);
+  bpCtx.fillStyle="#ece8e1";bpCtx.font="bold 10px Malgun Gothic";bpCtx.textAlign="left";bpCtx.textBaseline="middle";
+  bpCtx.fillText(`${mn} · ${bp.note}`,10,15);
+}
+
+function updateFiltered(){
+  const m=mapSel.value,a=agentSel.value,s=sideSel.value;
+  filtered=state.lineups.filter(it=>{
+    if(it.map!==m)return false;
+    if(a!=="전체 요원"&&it.agent!==a)return false;
+    if(s!=="전체"&&it.side!==s)return false;
+    if(activeTag==="즐겨찾기"&&!state.favorites.includes(it.id))return false;
+    if(activeTag!=="전체"&&activeTag!=="즐겨찾기"&&it.tag!==activeTag)return false;
+    if(activeAlign!=="전체"&&it.align!==activeAlign)return false;
+    return true;
+  });
+  curIdx=0;lastYtErr=null;
+  bpInfo.textContent=filtered.length?`쇼츠 ${filtered.length}개 · 요원 ${(state.tokens[m]||[]).length}개 배치`:"조건 쇼츠 없음";
+  renderBlueprint();if(!isFolded)renderShortsCard();
+}
+
+function getErrDesc(c){
+  if(c===101||c===150)return "채널·음원 권리자가 외부 재생을 막아 둔 영상입니다. [다음 쇼츠] 또는 [내 MP4]를 사용해 보세요.";
+  if(c===100)return "삭제되었거나 비공개 영상입니다.";
+  if(c===153)return "HTTP Referer 확인 실패(153). 시크릿 창에서 [① 안전 팝업]·[노쿠키]로 재시도하세요.";
+  if(c==="API_BLOCKED"||c==="TIMEOUT")return "PC방 방화벽이 유튜브를 지연·차단 중입니다. [노쿠키] 또는 [내 MP4]를 써 보세요.";
+  return `재생 오류(코드 ${c}). 호스트를 바꾸거나 다음 쇼츠를 확인해 주세요.`;
+}
+
+function renderShortsCard(){
+  if(isFolded){cardEl.innerHTML="";return;}
+  if(!filtered.length){counterEl.textContent="0 / 0";cardEl.innerHTML=`<div class="shorts-empty"><b>조건에 맞는 쇼츠가 없습니다.</b><br/>요원을 '전체 요원'으로 바꾸거나 아래에서 직접 추가하세요.</div>`;return;}
+  const it=filtered[curIdx],fav=state.favorites.includes(it.id),sc=it.side==="공격"?"attack":"defense",yid=it.ytId||getYtId(it.videoUrl),localSrc=sessionBlobs[it.id]||"";
+  counterEl.textContent=`${curIdx+1} / ${filtered.length}`;
+  let pHtml="";
+  if(localSrc)pHtml=`<video src="${esc(localSrc)}" autoplay loop muted playsinline controls></video>`;
+  else if(it.videoUrl&&!yid)pHtml=`<video src="${esc(it.videoUrl)}" autoplay loop muted playsinline controls></video>`;
+  else if(yid&&lastYtErr&&lastYtErr.id===yid){
+    pHtml=`<div class="shorts-fallback" style="background-image:url('https://i.ytimg.com/vi/${yid}/hqdefault.jpg')"><span class="err-code">오류 코드: ${esc(lastYtErr.code)}</span><div class="err-txt">${esc(getErrDesc(lastYtErr.code))}</div><div class="err-btns"><button type="button" class="err-btn" data-pact="host">${useNoCookie?"표준 재시도":"노쿠키 재시도"}</button><button type="button" class="err-btn red" data-pact="next">다음 쇼츠 →</button><a class="err-btn" href="https://www.youtube.com/shorts/${esc(yid)}" target="_blank" rel="noopener">원본 ↗</a></div></div>`;
+  }else if(yid){
+    const pu=new URL(location.href);pu.search="";pu.searchParams.set("player",yid);pu.searchParams.set("host",useNoCookie?"nc":"yt");pu.searchParams.set("r",String(replayN));
+    pHtml=`<iframe src="${esc(pu.toString())}" title="${esc(it.title)}" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+  }else pHtml=`<div class="shorts-empty">등록된 영상이 없습니다.</div>`;
+  cardEl.innerHTML=`<div class="card-top"><div class="badge-row"><span class="badge ${sc}">${esc(it.side)}</span><span class="badge">${esc(it.agent)}</span><span class="badge">${esc(it.skill)}</span><span class="badge tag">${esc(it.align||"조준선")}</span></div><button type="button" class="star-btn ${fav?"on":""}" data-fav="${esc(it.id)}">${fav?"★":"☆"}</button></div><div class="lineup-title">${esc(it.title)}</div><div class="shorts-wrap ${isTall?"tall":""}">${pHtml}</div><div class="player-bar"><button type="button" class="p-btn" data-pact="replay">↻ 재시도</button><button type="button" class="p-btn ${useNoCookie?"active":""}" data-pact="host">${useNoCookie?"노쿠키 모드":"표준 모드"}</button><button type="button" class="p-btn ${isTall?"active":""}" data-pact="tall">${isTall?"화면 축소":"쇼츠 확대"}</button></div><div class="info-mini"><span class="info-label">위치:</span> ${esc(it.stand)} · <span class="info-label">조준:</span> ${esc(it.aim)}</div>`;
+}
+
+function setFolded(next){
+  isFolded=!!next;overlayRoot.classList.toggle("collapsed",isFolded);foldBtn.textContent=isFolded?"확대(준비)":"축소";
+  const tw=IS_POP?window:pipWin;
+  if(tw&&!tw.closed){try{if(isFolded)tw.resizeTo(325,78);else tw.resizeTo(495,775);}catch{}}
+  if(isFolded)cardEl.innerHTML="";else if(paneShorts.classList.contains("active"))renderShortsCard();
+  updateSpikeUI();
+}
+function stopPrepTimer(){if(prepTimer){clearInterval(prepTimer);prepTimer=null;}prepMode=0;prepSec=0;tm30.textContent="30s";tm30.className="tm-btn";tm45.textContent="45s";tm45.className="tm-btn";}
+function startPrepTimer(sec){
+  if(prepMode===sec){stopPrepTimer();return;}
+  stopPrepTimer();setFolded(false);prepMode=sec;prepSec=sec;const b=sec===30?tm30:tm45;
+  const ui=()=>{b.textContent=`${prepSec}s`;b.className=prepSec<=5?"tm-btn warn":"tm-btn run";};ui();
+  prepTimer=setInterval(()=>{prepSec--;if(prepSec<=3&&prepSec>0)beep(740,.06);if(prepSec<=0){beep(1040,.14);stopPrepTimer();setFolded(true);return;}ui();},1000);
+}
+
+function switchTab(t){
+  tabMapBtn.classList.toggle("active",t==="map");tabShortsBtn.classList.toggle("active",t==="shorts");tabChBtn.classList.toggle("active",t==="ch");
+  paneMap.classList.toggle("active",t==="map");paneShorts.classList.toggle("active",t==="shorts");paneCh.classList.toggle("active",t==="ch");
+  sharedFilters.style.display=t==="ch"?"none":"flex";
+  if(t==="map")renderBlueprint();if(t==="shorts"&&!isFolded)renderShortsCard();
+}
+function renderCh(){
+  const cat=chCatSel.value,tp=chTypeSel.value,list=state.crosshairs.filter(c=>(cat==="전체"||c.cat===cat)&&(tp==="전체"||c.type===tp));
+  chListEl.innerHTML=list.length?list.map(c=>`<div class="ch-item"><div class="ch-left"><div class="ch-preview" style="color:${esc(c.color||"#00ff66")}">${esc(c.glyph||"+")}</div><div><div class="ch-name">${esc(c.name)}</div><div class="ch-sub">${esc(c.cat)} · ${esc(c.type)}</div></div></div><button type="button" class="ch-copy-btn" data-code="${esc(c.code)}">복사</button></div>`).join(""):`<div class="shorts-empty">조건에 맞는 조준점이 없습니다.</div>`;
+}
+function renderChips(){if(!learnedChips)return;const es=Object.entries(state.templates).filter(([,l])=>Array.isArray(l)&&l.length);learnedChips.innerHTML=es.length?es.map(([a,l])=>`<span class="chip">${esc(a)} (${l.length}개)</span>`).join(""):`<span class="status">학습된 요원 없음</span>`;}
+const goPrev=()=>{if(!filtered.length)return;curIdx=(curIdx-1+filtered.length)%filtered.length;lastYtErr=null;replayN++;renderBlueprint();renderShortsCard();};
+const goNext=()=>{if(!filtered.length)return;curIdx=(curIdx+1)%filtered.length;lastYtErr=null;replayN++;renderBlueprint();renderShortsCard();};
+
+// 평면도 인터랙션
+const getBpPct=e=>{const r=bpCanvas.getBoundingClientRect();return{x:Math.max(2,Math.min(98,(e.clientX-r.left)/r.width*100)),y:Math.max(2,Math.min(98,(e.clientY-r.top)/r.height*100))};};
+const findToken=(m,p)=>(state.tokens[m]||[]).slice().reverse().find(tk=>Math.hypot(p.x-tk.x,p.y-tk.y)<5.5);
+
+bpCanvas.addEventListener("pointerdown",e=>{
+  const p=getBpPct(e),m=mapSel.value;
+  if(bpTool==="erase"){
+    const tk=findToken(m,p);if(tk){state.tokens[m]=state.tokens[m].filter(x=>x.id!==tk.id);save();renderBlueprint();return;}
+    const ds=state.drawings[m]||[],hi=ds.findIndex(s=>s.type==="smoke"?Math.hypot(p.x-s.x,p.y-s.y)<7:Math.hypot(p.x-s.x1,p.y-s.y1)<7||Math.hypot(p.x-s.x2,p.y-s.y2)<7);
+    if(hi>=0){ds.splice(hi,1);save();renderBlueprint();}return;
+  }
+  if(bpTool==="pin"){
+    let hit=-1,md=7;filtered.forEach((it,i)=>{const d=Math.min(Math.hypot(p.x-it.sx,p.y-it.sy),Math.hypot(p.x-it.tx,p.y-it.ty));if(d<md){md=d;hit=i;}});
+    if(hit>=0){curIdx=hit;lastYtErr=null;replayN++;renderBlueprint();switchTab("shorts");return;}
+    const tk=findToken(m,p);if(tk)dragToken=tk;return;
+  }
+  if(bpTool==="agent"||bpTool==="skill"){
+    const ex=findToken(m,p);if(ex){dragToken=ex;return;}
+    if(!state.tokens[m])state.tokens[m]=[];
+    const tk={id:"t_"+Date.now()+"_"+Math.floor(Math.random()*999),kind:bpTool,team:selTeam,agent:selAgent,slot:selSlot,x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10};
+    state.tokens[m].push(tk);pushHist(m,"tok");dragToken=tk;save();renderBlueprint();return;
+  }
+  if(bpTool==="smoke"){if(!state.drawings[m])state.drawings[m]=[];state.drawings[m].push({type:"smoke",x:Math.round(p.x),y:Math.round(p.y)});pushHist(m,"drw");save();renderBlueprint();return;}
+  if(bpTool==="arrow"){isDrawing=true;drawDraft={type:"arrow",x1:Math.round(p.x),y1:Math.round(p.y),x2:Math.round(p.x),y2:Math.round(p.y)};}
+});
+bpCanvas.addEventListener("pointermove",e=>{const p=getBpPct(e);if(dragToken){dragToken.x=Math.round(p.x*10)/10;dragToken.y=Math.round(p.y*10)/10;renderBlueprint();return;}if(isDrawing&&drawDraft){drawDraft.x2=Math.round(p.x);drawDraft.y2=Math.round(p.y);renderBlueprint();}});
+const endPtr=()=>{if(dragToken){dragToken=null;save();return;}if(isDrawing&&drawDraft){const m=mapSel.value;if(!state.drawings[m])state.drawings[m]=[];state.drawings[m].push(drawDraft);pushHist(m,"drw");drawDraft=null;isDrawing=false;save();renderBlueprint();}};
+bpCanvas.addEventListener("pointerup",endPtr);bpCanvas.addEventListener("pointerleave",endPtr);
+bpCanvas.addEventListener("dblclick",e=>{const p=getBpPct(e),m=mapSel.value,tk=findToken(m,p);if(tk){state.tokens[m]=state.tokens[m].filter(x=>x.id!==tk.id);save();renderBlueprint();}});
+
+paneMap.addEventListener("click",e=>{
+  const tb=e.target.closest("[data-tool]");if(tb){bpTool=tb.getAttribute("data-tool");paneMap.querySelectorAll("[data-tool]").forEach(el=>el.classList.toggle("active",el===tb));agentTray.classList.toggle("show",bpTool==="agent"||bpTool==="skill");slotGrp.style.display=bpTool==="skill"?"flex":"none";return;}
+  const tm=e.target.closest("[data-team]");if(tm){selTeam=tm.getAttribute("data-team");agentTray.querySelectorAll("[data-team]").forEach(el=>el.classList.toggle("active",el===tm));return;}
+  const sl=e.target.closest("[data-slot]");if(sl){selSlot=sl.getAttribute("data-slot");slotGrp.querySelectorAll("[data-slot]").forEach(el=>el.classList.toggle("active",el===sl));return;}
+  const ag=e.target.closest("[data-pick-ag]");if(ag){selAgent=ag.getAttribute("data-pick-ag");renderAgentStrip();}
+});
+$("bp-undo-btn").addEventListener("click",()=>{const m=mapSel.value,hs=state.history[m]||[];if(!hs.length){if(state.drawings[m]&&state.drawings[m].length)state.drawings[m].pop();else if(state.tokens[m]&&state.tokens[m].length)state.tokens[m].pop();}else{const l=hs.pop();if(l==="tok"&&state.tokens[m])state.tokens[m].pop();else if(l==="drw"&&state.drawings[m])state.drawings[m].pop();}save();renderBlueprint();});
+$("bp-clear-btn").addEventListener("click",()=>{const m=mapSel.value;state.drawings[m]=[];state.tokens[m]=[];state.history[m]=[];save();renderBlueprint();});
+bpSrcBtn.addEventListener("click",()=>{state.useRealMap=!state.useRealMap;bpSrcBtn.textContent=state.useRealMap?"실제맵":"도식맵";save();renderBlueprint();});
+$("bp-rot-btn").addEventListener("click",()=>{const m=mapSel.value;state.mapRot[m]=((state.mapRot[m]||0)+90)%360;save();renderBlueprint();});
+themeSel.addEventListener("change",()=>{state.theme=themeSel.value;save();renderBlueprint();});
+
+function onProxyMsg(e){const d=e.data;if(!d||d.source!=="val_yt_proxy")return;lastYtErr={id:d.id,code:d.code};renderShortsCard();}
+window.addEventListener("message",onProxyMsg);
+
+// ===== 요원 자동인식 (1초 주기 + 전체 미리보기에 노랑 스파이크 박스 함께 표시) =====
+function extractVec(){
+  if(!capStream||videoEl.readyState<2||!videoEl.videoWidth)return{err:"wait"};
+  const vw=videoEl.videoWidth,vh=videoEl.videoHeight,rx=+cropIn.x.value/100,ry=+cropIn.y.value/100,rw=+cropIn.w.value/100,rh=+cropIn.h.value/100;
+  if(fullCtx){
+    fullCtx.drawImage(videoEl,0,0,fullCanvas.width,fullCanvas.height);
+    // 빨강: 요원 스킬창 영역
+    fullCtx.strokeStyle="#ff4655";fullCtx.lineWidth=2;
+    fullCtx.strokeRect(rx*fullCanvas.width,ry*fullCanvas.height,rw*fullCanvas.width,rh*fullCanvas.height);
+    // 노랑: 상단 스파이크 감지 영역
+    const srx=+spIn.x.value/100,sry=+spIn.y.value/100,srw=+spIn.w.value/100;
+    const sboxW=srw*fullCanvas.width, sboxH=sboxW*(fullCanvas.width/fullCanvas.height)*(vh/vw);
+    fullCtx.strokeStyle="#ffd166";fullCtx.lineWidth=2;
+    fullCtx.strokeRect(srx*fullCanvas.width,sry*fullCanvas.height,sboxW,sboxH);
+  }
+  const sx=vw*rx,sy=vh*ry,sw=vw*rw,sh=vh*rh;
+  if(cropCtx)cropCtx.drawImage(videoEl,sx,sy,sw,sh,0,0,cropCanvas.width,cropCanvas.height);
+  workCtx.drawImage(videoEl,sx,sy,sw,sh,0,0,SIG_W,SIG_H);
+  const d=workCtx.getImageData(0,0,SIG_W,SIG_H).data,g=new Float32Array(SIG_W*SIG_H);let mg=0;
+  for(let i=0;i<g.length;i++){const p=i*4,v=.299*d[p]+.587*d[p+1]+.114*d[p+2];g[i]=v;if(v>mg)mg=v;}
+  if(mg<12)return{err:"black"};
+  const len=(SIG_W-1)*(SIG_H-1),ed=new Float32Array(len);let sum=0,k=0;
+  for(let y=0;y<SIG_H-1;y++)for(let x=0;x<SIG_W-1;x++){const idx=y*SIG_W+x,m=Math.abs(g[idx+1]-g[idx])+Math.abs(g[idx+SIG_W]-g[idx]);ed[k++]=m;sum+=m;}
+  const mean=sum/len;let sq=0;for(let i=0;i<len;i++){ed[i]-=mean;sq+=ed[i]*ed[i];}
+  const norm=Math.sqrt(sq);if(norm<15)return{err:"flat"};
+  const vec=new Array(len);for(let i=0;i<len;i++)vec[i]=Math.round(ed[i]/norm*1000);
+  return{vec,res:`${vw}x${vh}`};
+}
+function scoreVec(a,b){if(!a||!b||a.length!==b.length)return 0;let dot=0,na=0,nb=0;for(let i=0;i<a.length;i++){dot+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i];}return na&&nb?Math.max(0,dot/(Math.sqrt(na)*Math.sqrt(nb))):0;}
+function learnInMain(ag){
+  if(!capStream){const m="메인 창에서 [③ 화면 연결]을 먼저 누르세요.";ovMsg.textContent=m;if(ch)ch.postMessage({type:"LRES",msg:m});return;}
+  const r=extractVec();if(r.err){const m="검은 화면 또는 준비 중입니다.";ovMsg.textContent=m;if(ch)ch.postMessage({type:"LRES",msg:m});return;}
+  if(!state.templates[ag])state.templates[ag]=[];if(state.templates[ag].length>=4)state.templates[ag].shift();
+  state.templates[ag].push(r.vec);save(true);renderChips();beep(920);
+  const m=`[${ag}] 학습 완료! (${state.templates[ag].length}개)`;ovMsg.textContent=m;if(ch)ch.postMessage({type:"LRES",msg:m});
+}
+function tickAgentDetect(){
+  if(IS_POP||!capStream){if(!IS_POP)liveDot.classList.remove("live","pulse");return;}
+  liveDot.classList.add("live");pulse=!pulse;liveDot.classList.toggle("pulse",pulse);
+  const r=extractVec();if(r.err==="black"){if(detectLog){detectLog.className="status warn";detectLog.textContent="검은 화면 감지! [전체 화면]으로 공유하세요.";}return;}
+  if(r.err||isLearn||!autoToggle.checked||Date.now()<manualPause)return;
+  const ags=Object.keys(state.templates).filter(k=>Array.isArray(state.templates[k])&&state.templates[k].length);
+  if(!ags.length)return;
+  const sc=ags.map(a=>({a,p:Math.round(Math.max(...state.templates[a].map(s=>scoreVec(r.vec,s)))*100)})).sort((x,y)=>y.p-x.p);
+  const top=sc[0],sec=sc[1],th=+cropIn.th.value;
+  if(detectLog){detectLog.className="status ok";detectLog.textContent=sec?`1위 ${top.a} ${top.p}% / 2위 ${sec.a} ${sec.p}%`:`${top.a} ${top.p}%`;}
+  if(top.p>=th){
+    if(pendAg===top.a)streak++;else{pendAg=top.a;streak=1;}
+    if(streak>=2){autoBadge.textContent=`${top.a} ${top.p}%`;autoBadge.className="auto-badge active";if(agentSel.value!==top.a){agentSel.value=top.a;updateFiltered();}if(ch)ch.postMessage({type:"DETECT",agent:top.a,pct:top.p});}
+  }else{streak=0;autoBadge.textContent=`대기 ${top.p}%`;autoBadge.className="auto-badge";}
+}
+
+if(ch){
+  ch.onmessage=e=>{
+    const d=e.data||{};
+    if(d.type==="STATE"){state=loadState();initSelects();updateFiltered();renderCh();renderChips();}
+    else if(d.type==="SPIKE_SYNC"){setSpikeTimer(d.endTs, !!d.manual, false);}
+    else if(d.type==="LEARN_REQ"&&!IS_POP)learnInMain(d.agent);
+    else if(d.type==="LRES"&&IS_POP)ovMsg.textContent=d.msg;
+    else if(d.type==="LEARN_MODE"&&!IS_POP)isLearn=!!d.on;
+    else if(d.type==="DETECT"&&IS_POP){liveDot.classList.add("live");if(!isLearn&&Date.now()>=manualPause){autoBadge.textContent=`${d.agent} ${d.pct}%`;autoBadge.className="auto-badge active";if(agentSel.value!==d.agent){agentSel.value=d.agent;updateFiltered();}}}
+  };
+}
+
+// 공통 이벤트
+spikeBadge.addEventListener("click",toggleManualSpike);
+cardEl.addEventListener("click",e=>{
+  const fb=e.target.closest("[data-fav]");if(fb){const id=fb.getAttribute("data-fav"),i=state.favorites.indexOf(id);if(i>=0)state.favorites.splice(i,1);else state.favorites.push(id);save();renderShortsCard();return;}
+  const pb=e.target.closest("[data-pact]");if(pb){const act=pb.getAttribute("data-pact");if(act==="replay"){lastYtErr=null;replayN++;}else if(act==="host"){lastYtErr=null;useNoCookie=!useNoCookie;replayN++;}else if(act==="tall"){isTall=!isTall;}else if(act==="next"){goNext();return;}renderShortsCard();}
+});
+sharedFilters.addEventListener("click",e=>{
+  const tb=e.target.closest("[data-tag]");if(tb){activeTag=tb.getAttribute("data-tag");sharedFilters.querySelectorAll("[data-tag]").forEach(b=>{const on=b===tb;b.classList.toggle("active",on&&activeTag!=="즐겨찾기");b.classList.toggle("fav-on",on&&activeTag==="즐겨찾기");});updateFiltered();return;}
+  const ab=e.target.closest("[data-align]");if(ab){const v=ab.getAttribute("data-align");activeAlign=activeAlign===v?"전체":v;sharedFilters.querySelectorAll("[data-align]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-align")===activeAlign));updateFiltered();}
+});
+tabMapBtn.addEventListener("click",()=>switchTab("map"));tabShortsBtn.addEventListener("click",()=>switchTab("shorts"));tabChBtn.addEventListener("click",()=>switchTab("ch"));
+foldBtn.addEventListener("click",()=>setFolded(!isFolded));tm30.addEventListener("click",()=>startPrepTimer(30));tm45.addEventListener("click",()=>startPrepTimer(45));
+$("prev-btn").addEventListener("click",goPrev);$("next-btn").addEventListener("click",goNext);
+mapSel.addEventListener("change",updateFiltered);sideSel.addEventListener("change",updateFiltered);
+agentSel.addEventListener("change",()=>{manualPause=Date.now()+5000;selAgent=agentSel.value==="전체 요원"?selAgent:agentSel.value;renderAgentStrip();updateFiltered();});
+chCatSel.addEventListener("change",renderCh);chTypeSel.addEventListener("change",renderCh);
+chListEl.addEventListener("click",async e=>{const b=e.target.closest("[data-code]");if(!b)return;if(await copySafe(b.getAttribute("data-code"))){const o=b.textContent;b.textContent="복사됨!";setTimeout(()=>b.textContent=o,1200);}});
+ovModeBtn.addEventListener("click",()=>{isLearn=!isLearn;ovModeBtn.textContent=isLearn?"학습모드: ON":"학습모드: OFF";ovModeBtn.classList.toggle("mode-on",isLearn);if(ch)ch.postMessage({type:"LEARN_MODE",on:isLearn});});
+ovLearnBtn.addEventListener("click",()=>{const ag=agentSel.value;if(ag==="전체 요원"){ovMsg.textContent="먼저 위에서 요원을 선택하세요!";return;}if(IS_POP){if(ch)ch.postMessage({type:"LEARN_REQ",agent:ag});}else learnInMain(ag);});
+
+function bindKeys(w){
+  w.addEventListener("keydown",e=>{
+    const tg=(e.target&&e.target.tagName||"").toUpperCase();if(tg==="INPUT"||tg==="TEXTAREA"||tg==="SELECT")return;
+    const k=e.key.toLowerCase();
+    if(e.key==="ArrowLeft"){e.preventDefault();goPrev();}else if(e.key==="ArrowRight"){e.preventDefault();goNext();}
+    else if(e.key==="1")switchTab("map");else if(e.key==="2")switchTab("shorts");else if(e.key==="3")switchTab("ch");
+    else if(k==="m")setFolded(!isFolded);else if(k==="b")toggleManualSpike();
+  });
+}
+
+if(!IS_POP){
+  $("open-popup-btn").addEventListener("click",()=>{
+    const u=new URL(location.href);u.search="";u.searchParams.set("overlay","1");
+    const left=Math.max(0,screen.availWidth-505);
+    popWin=window.open(u.toString(),"val_v9_popup",`width=495,height=775,left=${left},top=16,menubar=no,toolbar=no,location=no,status=no`);
+    if(!popWin){statusEl.className="status warn";statusEl.textContent="팝업 차단됨! 주소창 오른쪽 [팝업 차단]에서 허용하세요.";return;}
+    statusEl.className="status ok";statusEl.textContent="안전 팝업 열림! 화면 연결 상태에서 스파이크가 설치되면 0.01초 단위로 자동 동기화됩니다.";
+  });
+  $("open-pip-btn").addEventListener("click",async()=>{
+    if(!("documentPictureInPicture" in window)){$("open-popup-btn").click();return;}
+    try{
+      if(pipWin&&!pipWin.closed)pipWin.close();
+      pipWin=await window.documentPictureInPicture.requestWindow({width:490,height:765});
+      const base=pipWin.document.createElement("base");base.href=location.href;pipWin.document.head.appendChild(base);
+      pipWin.document.head.appendChild(document.querySelector("style").cloneNode(true));
+      pipWin.document.body.className="child-body";pipWin.document.body.appendChild(overlayRoot);
+      pipWin.addEventListener("message",onProxyMsg);bindKeys(pipWin);
+      pipWin.addEventListener("pagehide",()=>{setFolded(false);mountPoint.appendChild(overlayRoot);pipWin=null;});
+      statusEl.className="status ok";statusEl.textContent="항상 위 오버레이 열림! 축소(M) 상태에서도 💣 스파이크 0.01초 타이머가 계속 표시됩니다.";
+    }catch{$("open-popup-btn").click();}
+  });
+  $("start-capture-btn").addEventListener("click",async()=>{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){statusEl.className="status warn";statusEl.textContent="화면 캡처 미지원 브라우저입니다.";return;}
+    try{
+      if(capStream)capStream.getTracks().forEach(t=>t.stop());
+      capStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:20,max:30}},audio:false});
+      videoEl.srcObject=capStream;await videoEl.play();renderDiag();
+      statusEl.className="status ok";statusEl.textContent="화면 연결 완료! 노란 박스가 상단 중앙 타이머/스파이크 자리에 맞는지 확인하세요.";
+      capStream.getVideoTracks()[0].addEventListener("ended",()=>{capStream=null;autoBadge.textContent="연결끊김";renderDiag();});
+    }catch(e){statusEl.className="status warn";statusEl.textContent="화면 연결 취소/오류: "+e.message;}
+  });
+  $("spike-test-btn").addEventListener("click",toggleManualSpike);
+  $("stop-capture-btn").addEventListener("click",()=>{if(capStream){capStream.getTracks().forEach(t=>t.stop());capStream=null;autoBadge.textContent="수동";renderDiag();}});
+  $("clear-agent-btn").addEventListener("click",()=>{const a=clearAgentSel.value;delete state.templates[a];save();renderChips();});
+
+  const cMap={x:"val-x",y:"val-y",w:"val-w",h:"val-h",th:"val-th"};
+  Object.entries(cropIn).forEach(([k,el])=>{el.value=state.crop[k];$(cMap[k]).textContent=el.value;el.addEventListener("input",()=>{$(cMap[k]).textContent=el.value;state.crop[k]=+el.value;save(false);if(capStream)extractVec();});});
+  const sMap={x:"val-sx",y:"val-sy",w:"val-sw",th:"val-sth",off:"val-soff"};
+  Object.entries(spIn).forEach(([k,el])=>{el.value=state.sp[k];$(sMap[k]).textContent=el.value;el.addEventListener("input",()=>{$(sMap[k]).textContent=el.value;state.sp[k]=+el.value;save(false);if(capStream)extractVec();});});
+
+  $("add-mp4-file").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f){pendingMp4Url=URL.createObjectURL(f);statusEl.className="status ok";statusEl.textContent=`MP4 준비됨: ${f.name}`;}});
+  $("add-lineup-btn").addEventListener("click",()=>{
+    const title=$("add-title").value.trim(),url=$("add-shorts-url").value.trim();
+    if(!title||(!url&&!pendingMp4Url)){statusEl.className="status warn";statusEl.textContent="제목과 쇼츠 URL 또는 MP4 파일을 입력해 주세요.";return;}
+    const id="u_"+Date.now(),yid=pendingMp4Url?"":getYtId(url),m=$("add-map").value,a=$("add-agent").value;
+    if(pendingMp4Url)sessionBlobs[id]=pendingMp4Url;
+    state.lineups.unshift({id,map:m,agent:a,side:$("add-side").value,skill:$("add-skill").value.trim()||"스킬",tag:$("add-tag").value,align:$("add-align").value,title,stand:$("add-stand").value.trim()||"-",aim:$("add-aim").value.trim()||"-",sx:+$("add-sx").value||24,sy:+$("add-sy").value||76,tx:+$("add-tx").value||26,ty:+$("add-ty").value||32,ytId:yid,videoUrl:yid?"":url});
+    pendingMp4Url="";save();mapSel.value=m;agentSel.value=a;sideSel.value="전체";updateFiltered();switchTab("shorts");
+    ["add-skill","add-title","add-shorts-url","add-stand","add-aim","add-mp4-file"].forEach(i=>$(i).value="");
+  });
+  $("add-ch-btn").addEventListener("click",()=>{const name=$("add-ch-name").value.trim(),code=$("add-ch-code").value.trim();if(!name||!code)return;state.crosshairs.unshift({name,cat:$("add-ch-cat").value,type:"기타",color:"#00ff66",glyph:"+",code});save();renderCh();$("add-ch-name").value="";$("add-ch-code").value="";});
+  $("export-all-btn").addEventListener("click",async()=>{const txt=JSON.stringify(state);if(await copySafe(txt)){statusEl.className="status ok";statusEl.textContent="전체 백업 복사 완료!";}else prompt("아래 텍스트를 복사하세요:",txt);});
+  $("import-all-btn").addEventListener("click",()=>{const raw=prompt("백업 텍스트를 붙여넣으세요:");if(!raw)return;try{const p=JSON.parse(raw);if(!Array.isArray(p.lineups))throw 0;state={...loadState(),...p};save();initSelects();updateFiltered();renderCh();renderChips();statusEl.className="status ok";statusEl.textContent="백업 복원 완료!";}catch{statusEl.className="status warn";statusEl.textContent="잘못된 백업 데이터입니다.";}});
+  $("reset-all-btn").addEventListener("click",()=>{if(!confirm("초기값으로 되돌릴까요?"))return;try{localStorage.removeItem(KEY);}catch{}state=loadState();initSelects();updateFiltered();renderCh();renderChips();});
+}
+
+bindKeys(window);
+initSelects();
+updateFiltered();
+renderCh();
+renderChips();
+loadValorantAssets();
+setInterval(tickAgentDetect, 1000);
+setInterval(tickSpikeDetect, 50);
+setInterval(()=>{ if(spikeEndTs) updateSpikeUI(); }, 33);
+})();
+</script>
+</body>
+</html>
